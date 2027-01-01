@@ -2,118 +2,188 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>法语练习</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>法语日常练习</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: #f4f6f9;
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f4f6f9;
       color: #1e293b;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 20px;
-    }
-    .container {
-      width: 100%;
-      max-width: 380px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    h1 {
-      font-size: 24px;
-      font-weight: 700;
-      text-align: center;
-      margin-bottom: 8px;
-      letter-spacing: 0.5px;
-    }
-    .subtitle {
-      text-align: center;
-      font-size: 14px;
-      color: #64748b;
-      margin-bottom: 16px;
-    }
-    .card-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 22px 20px;
-      background: #ffffff;
-      border-radius: 16px;
-      text-decoration: none;
-      color: inherit;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
-      border: 1px solid #e2e8f0;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      overscroll-behavior-y: none;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
-    .card-btn:active {
-      transform: scale(0.97);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+
+    /* 卡片大按钮平滑按压反馈 */
+    .portal-card {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
     }
-    .card-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
+    .portal-card:active {
+      transform: scale(0.975);
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.08);
     }
-    .icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
+
+    /* 弹窗缩放淡入动画 */
+    .modal-backdrop {
+      transition: opacity 0.2s ease;
     }
-    .icon-conj { background: #e0f2fe; }
-    .icon-flash { background: #fef3c7; }
-    .title {
-      font-size: 17px;
-      font-weight: 600;
-      margin-bottom: 4px;
+    .modal-panel {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
-    .desc {
-      font-size: 13px;
-      color: #64748b;
+    .modal-hidden {
+      pointer-events: none;
+      opacity: 0;
     }
-    .arrow {
-      font-size: 18px;
-      color: #94a3b8;
+    .modal-hidden .modal-panel {
+      transform: scale(0.94) translateY(8px);
+      opacity: 0;
     }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div>
-      <h1>法语日常练习</h1>
-      <p class="subtitle">选择今天要刷的项目</p>
+<body class="min-h-screen flex items-center justify-center p-5">
+
+  <!-- 手机竖屏居中主容器 -->
+  <main class="w-full max-w-[390px] flex flex-col gap-4">
+
+    <!-- 标题区域 -->
+    <header class="text-center mb-3">
+      <h1 class="text-[26px] font-bold tracking-tight text-slate-800">
+        法语日常练习
+      </h1>
+      <p class="text-sm text-slate-500 mt-1.5">
+        选择今天要刷的项目
+      </p>
+    </header>
+
+    <!-- 卡片一：动词变位练习 -->
+    <a href="./conjugation/"
+       data-target="./conjugation/"
+       data-title="动词变位练习"
+       class="portal-card group flex items-center justify-between p-5 bg-white rounded-2xl border border-slate-200/80 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.08)] hover:border-sky-200">
+      <div class="flex items-center gap-4 min-w-0">
+        <!-- 蓝色圆角图标 -->
+        <div class="w-12 h-12 shrink-0 rounded-2xl bg-sky-100 flex items-center justify-center text-2xl">
+          📝
+        </div>
+        <div class="min-w-0">
+          <div class="text-[17px] font-semibold text-slate-800 leading-snug">
+            动词变位练习
+          </div>
+          <div class="text-[13px] text-slate-500 mt-0.5 truncate">
+            各时态与语式巩固
+          </div>
+        </div>
+      </div>
+      <!-- 右侧箭头 -->
+      <svg class="w-5 h-5 shrink-0 text-slate-300 group-hover:text-sky-500 group-hover:translate-x-0.5 transition" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+      </svg>
+    </a>
+
+    <!-- 卡片二：单词卡 -->
+    <a href="./flashcards/"
+       data-target="./flashcards/"
+       data-title="单词卡"
+       class="portal-card group flex items-center justify-between p-5 bg-white rounded-2xl border border-slate-200/80 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.08)] hover:border-amber-200">
+      <div class="flex items-center gap-4 min-w-0">
+        <!-- 黄色圆角图标 -->
+        <div class="w-12 h-12 shrink-0 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">
+          🗂️
+        </div>
+        <div class="min-w-0">
+          <div class="text-[17px] font-semibold text-slate-800 leading-snug">
+            单词卡
+          </div>
+          <div class="text-[13px] text-slate-500 mt-0.5 truncate">
+            单词 / 万能表达 · 左右滑动
+          </div>
+        </div>
+      </div>
+      <!-- 右侧箭头 -->
+      <svg class="w-5 h-5 shrink-0 text-slate-300 group-hover:text-amber-500 group-hover:translate-x-0.5 transition" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+      </svg>
+    </a>
+
+  </main>
+
+  <!-- 轻量预览提示模态框（防止在预览窗口直接跳转报错） -->
+  <div id="preview-modal"
+       class="modal-backdrop modal-hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 backdrop-blur-[2px] p-5"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="modal-title">
+    <div class="modal-panel w-full max-w-[320px] bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 text-center">
+      <div class="w-11 h-11 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-xl">
+        🔗
+      </div>
+      <h2 id="modal-title" class="text-base font-bold text-slate-800 mb-1.5">
+        即将跳转至：<span id="modal-target" class="font-mono text-sky-600 text-[15px]">./</span>
+      </h2>
+      <p class="text-xs text-slate-500 leading-relaxed mb-5">
+        部署到 GitHub Pages 后将直接打开对应页面
+      </p>
+      <button id="modal-close"
+              type="button"
+              class="w-full py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold active:scale-[0.98] transition hover:bg-slate-800">
+        关闭 / 返回
+      </button>
     </div>
-
-    <a href="./conjugation/" class="card-btn">
-      <div class="card-left">
-        <div class="icon icon-conj">📝</div>
-        <div>
-          <div class="title">动词变位练习</div>
-          <div class="desc">各时态与语式巩固</div>
-        </div>
-      </div>
-      <span class="arrow">›</span>
-    </a>
-
-    <a href="./flashcards/" class="card-btn">
-      <div class="card-left">
-        <div class="icon icon-flash">🗂️</div>
-        <div>
-          <div class="title">单词卡</div>
-          <div class="desc">单词 / 万能表达 · 左右滑动</div>
-        </div>
-      </div>
-      <span class="arrow">›</span>
-    </a>
   </div>
+
+  <script>
+    /**
+     * ============================================================
+     * 部署切换开关（非常关键）：
+     * - PREVIEW_MODE = true  ：仅弹出轻量提示，方便在预览器中检查交互
+     * - PREVIEW_MODE = false ：部署到 GitHub Pages 时改为 false，
+     *                          即可直接平滑跳转至 ./conjugation/ 或 ./flashcards/
+     * （也可以直接删除下面整段 <script> 标签，保留纯 <a> 标签跳转）
+     * ============================================================
+     */
+    const PREVIEW_MODE = true;
+
+    const modal = document.getElementById('preview-modal');
+    const modalTarget = document.getElementById('modal-target');
+    const modalClose = document.getElementById('modal-close');
+    const cards = document.querySelectorAll('.portal-card');
+
+    function openModal(targetPath) {
+      modalTarget.textContent = targetPath;
+      modal.classList.remove('modal-hidden');
+    }
+
+    function closeModal() {
+      modal.classList.add('modal-hidden');
+    }
+
+    cards.forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (!PREVIEW_MODE) {
+          // 正式部署模式：保留 <a> 原生跳转
+          return;
+        }
+        e.preventDefault();
+        const targetPath = card.getAttribute('data-target') || card.getAttribute('href');
+        openModal(targetPath);
+      });
+    });
+
+    modalClose.addEventListener('click', closeModal);
+
+    // 点击遮罩空白处也可关闭弹窗
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+  </script>
 </body>
 </html>
