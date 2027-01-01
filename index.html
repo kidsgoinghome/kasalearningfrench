@@ -29,22 +29,6 @@
       transform: scale(0.975);
       box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.08);
     }
-
-    /* 弹窗缩放淡入动画 */
-    .modal-backdrop {
-      transition: opacity 0.2s ease;
-    }
-    .modal-panel {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-    }
-    .modal-hidden {
-      pointer-events: none;
-      opacity: 0;
-    }
-    .modal-hidden .modal-panel {
-      transform: scale(0.94) translateY(8px);
-      opacity: 0;
-    }
   </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-5">
@@ -64,11 +48,8 @@
 
     <!-- 卡片一：动词变位练习 -->
     <a href="./conjugation/"
-       data-target="./conjugation/"
-       data-title="动词变位练习"
        class="portal-card group flex items-center justify-between p-5 bg-white rounded-2xl border border-slate-200/80 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.08)] hover:border-sky-200">
       <div class="flex items-center gap-4 min-w-0">
-        <!-- 蓝色圆角图标 -->
         <div class="w-12 h-12 shrink-0 rounded-2xl bg-sky-100 flex items-center justify-center text-2xl">
           📝
         </div>
@@ -81,7 +62,6 @@
           </div>
         </div>
       </div>
-      <!-- 右侧箭头 -->
       <svg class="w-5 h-5 shrink-0 text-slate-300 group-hover:text-sky-500 group-hover:translate-x-0.5 transition" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
       </svg>
@@ -89,11 +69,8 @@
 
     <!-- 卡片二：单词卡 -->
     <a href="./flashcards/"
-       data-target="./flashcards/"
-       data-title="单词卡"
        class="portal-card group flex items-center justify-between p-5 bg-white rounded-2xl border border-slate-200/80 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.08)] hover:border-amber-200">
       <div class="flex items-center gap-4 min-w-0">
-        <!-- 黄色圆角图标 -->
         <div class="w-12 h-12 shrink-0 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">
           🗂️
         </div>
@@ -106,7 +83,6 @@
           </div>
         </div>
       </div>
-      <!-- 右侧箭头 -->
       <svg class="w-5 h-5 shrink-0 text-slate-300 group-hover:text-amber-500 group-hover:translate-x-0.5 transition" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
       </svg>
@@ -114,76 +90,5 @@
 
   </main>
 
-  <!-- 轻量预览提示模态框（防止在预览窗口直接跳转报错） -->
-  <div id="preview-modal"
-       class="modal-backdrop modal-hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 backdrop-blur-[2px] p-5"
-       role="dialog"
-       aria-modal="true"
-       aria-labelledby="modal-title">
-    <div class="modal-panel w-full max-w-[320px] bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 text-center">
-      <div class="w-11 h-11 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-xl">
-        🔗
-      </div>
-      <h2 id="modal-title" class="text-base font-bold text-slate-800 mb-1.5">
-        即将跳转至：<span id="modal-target" class="font-mono text-sky-600 text-[15px]">./</span>
-      </h2>
-      <p class="text-xs text-slate-500 leading-relaxed mb-5">
-        部署到 GitHub Pages 后将直接打开对应页面
-      </p>
-      <button id="modal-close"
-              type="button"
-              class="w-full py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold active:scale-[0.98] transition hover:bg-slate-800">
-        关闭 / 返回
-      </button>
-    </div>
-  </div>
-
-  <script>
-    /**
-     * ============================================================
-     * 部署切换开关（非常关键）：
-     * - PREVIEW_MODE = true  ：仅弹出轻量提示，方便在预览器中检查交互
-     * - PREVIEW_MODE = false ：部署到 GitHub Pages 时改为 false，
-     *                          即可直接平滑跳转至 ./conjugation/ 或 ./flashcards/
-     * （也可以直接删除下面整段 <script> 标签，保留纯 <a> 标签跳转）
-     * ============================================================
-     */
-    const PREVIEW_MODE = true;
-
-    const modal = document.getElementById('preview-modal');
-    const modalTarget = document.getElementById('modal-target');
-    const modalClose = document.getElementById('modal-close');
-    const cards = document.querySelectorAll('.portal-card');
-
-    function openModal(targetPath) {
-      modalTarget.textContent = targetPath;
-      modal.classList.remove('modal-hidden');
-    }
-
-    function closeModal() {
-      modal.classList.add('modal-hidden');
-    }
-
-    cards.forEach(card => {
-      card.addEventListener('click', (e) => {
-        if (!PREVIEW_MODE) {
-          // 正式部署模式：保留 <a> 原生跳转
-          return;
-        }
-        e.preventDefault();
-        const targetPath = card.getAttribute('data-target') || card.getAttribute('href');
-        openModal(targetPath);
-      });
-    });
-
-    modalClose.addEventListener('click', closeModal);
-
-    // 点击遮罩空白处也可关闭弹窗
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) {
-        closeModal();
-      }
-    });
-  </script>
 </body>
 </html>
