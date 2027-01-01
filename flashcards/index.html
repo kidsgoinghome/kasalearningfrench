@@ -19,35 +19,58 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background-color: #f4f5f7;
       color: #1f2937;
-      overscroll-behavior-y: none; /* 禁用手机端下拉刷新 */
+      overscroll-behavior-y: none;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+      -webkit-user-select: none;
     }
 
-    /* 卡片 3D 翻转容器 */
-    .perspective-1000 {
-      perspective: 1000px;
+    /* 滑动手势容器：允许垂直滚动，但优先拦截水平拖动 */
+    .card-wrapper {
+      touch-action: pan-y;
+      -webkit-perspective: 1200px;
+      perspective: 1200px;
     }
 
+    /* 当前可拖动外层（只负责平移与旋转） */
+    .active-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      cursor: grab;
+      will-change: transform, opacity;
+      touch-action: pan-y;
+    }
+    .active-card:active {
+      cursor: grabbing;
+    }
+
+    /* 3D 翻转内层（iOS Safari 严格兼容） */
     .card-inner {
       position: relative;
       width: 100%;
       height: 100%;
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
       transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      -webkit-transition: -webkit-transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateZ(0);
+      -webkit-transform: translateZ(0);
+      pointer-events: none;
     }
 
     .card-inner.is-flipped {
-      transform: rotateY(180deg);
+      transform: rotateY(180deg) translateZ(0);
+      -webkit-transform: rotateY(180deg) translateZ(0);
     }
 
+    /* 卡片正反面：禁用子节点指针事件，避免干扰手势；使用 translateZ 防止 iOS 闪烁 */
     .card-face {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -56,15 +79,19 @@
       box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.1), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
       border: 1px solid rgba(226, 232, 240, 0.8);
       padding: 1.5rem;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      pointer-events: none;
+    }
+
+    .card-front {
+      transform: rotateY(0deg) translateZ(1px);
+      -webkit-transform: rotateY(0deg) translateZ(1px);
     }
 
     .card-back {
-      transform: rotateY(180deg);
-    }
-
-    /* 滑动手势容器：允许垂直滚动但优先拦截水平拖动 */
-    .swipe-area {
-      touch-action: pan-y;
+      transform: rotateY(180deg) translateZ(1px);
+      -webkit-transform: rotateY(180deg) translateZ(1px);
     }
 
     /* 滑动印章动画 */
@@ -79,8 +106,8 @@
       border-width: 3px;
       pointer-events: none;
       opacity: 0;
-      z-index: 20;
-      transition: opacity 0.1s ease;
+      z-index: 30;
+      transition: opacity 0.08s ease;
     }
 
     .stamp-forgot {
@@ -88,7 +115,7 @@
       color: #ef4444;
       border-color: #ef4444;
       transform: rotate(12deg);
-      background-color: rgba(254, 242, 242, 0.85);
+      background-color: rgba(254, 242, 242, 0.9);
     }
 
     .stamp-known {
@@ -96,7 +123,7 @@
       color: #10b981;
       border-color: #10b981;
       transform: rotate(-12deg);
-      background-color: rgba(236, 253, 245, 0.85);
+      background-color: rgba(236, 253, 245, 0.9);
     }
 
     /* 隐藏滚动条但保留滚动功能 */
@@ -117,51 +144,50 @@
 <body class="min-h-screen flex justify-center">
 
   <!-- 移动端居中主容器 -->
-  <div id="app" class="w-full max-w-[480px] min-h-screen flex flex-col bg-[#f4f5f7] px-4 pt-4 pb-safe relative overflow-x-hidden">
+  <div id="app" class="w-full max-w-[460px] min-h-screen flex flex-col bg-[#f4f5f7] px-4 pt-4 pb-safe relative overflow-x-hidden">
 
     <!-- 顶部简洁导航栏 -->
     <header class="flex items-center justify-between gap-2 mb-3">
       <div class="flex items-center gap-2 min-w-0">
         <h1 class="text-lg font-bold tracking-tight text-slate-800 whitespace-nowrap">法语闪卡</h1>
-        <!-- 数据源状态微标 -->
-        <span id="source-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 truncate max-w-[110px]" title="当前词库来源">
+        <span id="source-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 truncate max-w-[120px]" title="当前词库来源">
           示例数据
         </span>
       </div>
 
-      <!-- 上传 Excel 按钮 -->
+      <!-- 手动选择 Excel 按钮 -->
       <div class="flex items-center gap-1.5 shrink-0">
         <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" />
         <label for="excel-upload"
                class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-slate-700 text-xs font-medium shadow-sm border border-slate-200 active:scale-95 transition"
-               title="手动上传本地 Excel 词库">
+               title="手动选择本地 Excel 词库">
           <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0L8 8m4-4l4 4" />
           </svg>
-          <span>上传词库</span>
+          <span>手动选择 Excel</span>
         </label>
       </div>
     </header>
 
     <!-- 分类筛选切换栏 -->
     <nav class="flex p-1 bg-slate-200/70 rounded-2xl mb-3" role="tablist" aria-label="词条分类筛选">
-      <button data-filter="all" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition bg-white text-slate-900 shadow-sm">
+      <button data-filter="all" type="button" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition bg-white text-slate-900 shadow-sm">
         全部
       </button>
-      <button data-filter="word" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
+      <button data-filter="word" type="button" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
         单词
       </button>
-      <button data-filter="expr" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
+      <button data-filter="expr" type="button" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
         万能表达
       </button>
     </nav>
 
     <!-- 友好提示条（当自动加载 vocab.xlsx 失败时显示） -->
     <div id="notice-bar" class="hidden mb-3 px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs leading-relaxed flex items-start justify-between gap-2">
-      <div id="notice-text">
-        未检测到默认词库 <code class="px-1 py-0.5 bg-amber-100 rounded text-[11px]">./vocab.xlsx</code>，当前已加载内置示例数据供预览体验。你也可以点击右上角手动上传 Excel 文件。
+      <div>
+        未检测到同目录词库 <code class="px-1 py-0.5 bg-amber-100 rounded text-[11px]">./vocab.xlsx</code>，已自动加载内置示例数据供预览体验。
       </div>
-      <button id="notice-close" class="text-amber-500 hover:text-amber-700 p-0.5 shrink-0" aria-label="关闭提示">
+      <button id="notice-close" type="button" class="text-amber-500 hover:text-amber-700 p-0.5 shrink-0" aria-label="关闭提示">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
@@ -172,7 +198,7 @@
     <section id="progress-section" class="mb-4">
       <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1.5 px-0.5">
         <span id="progress-text">0 / 0</span>
-        <span id="round-stats" class="flex items-center gap-2.5">
+        <span class="flex items-center gap-2.5">
           <span class="text-rose-500">✕ <b id="stat-forgot-inline">0</b></span>
           <span class="text-emerald-600">✓ <b id="stat-known-inline">0</b></span>
         </span>
@@ -185,12 +211,12 @@
     <!-- 核心背词视图 -->
     <main id="study-view" class="flex-1 flex flex-col justify-between">
       <!-- 卡片堆叠区域 -->
-      <div class="relative flex-1 min-h-[360px] max-h-[480px] w-full my-auto flex items-center justify-center swipe-area">
-        <!-- 背景装饰卡片（营造堆叠层次感） -->
-        <div id="next-card-preview" class="absolute inset-0 w-full h-full bg-white/70 rounded-[1.75rem] border border-slate-200/70 shadow-sm scale-[0.95] translate-y-3 pointer-events-none transition-transform duration-300"></div>
+      <div class="card-wrapper relative flex-1 min-h-[360px] max-h-[480px] w-full my-auto flex items-center justify-center">
+        <!-- 背景装饰卡片 -->
+        <div id="next-card-preview" class="absolute inset-0 w-full h-full bg-white/70 rounded-[1.75rem] border border-slate-200/70 shadow-sm scale-[0.95] translate-y-3 pointer-events-none transition-opacity duration-300"></div>
 
-        <!-- 当前可交互卡片 -->
-        <div id="active-card" class="relative w-full h-full perspective-1000 cursor-grab active:cursor-grabbing z-10 select-none">
+        <!-- 当前可交互卡片（所有 Pointer 事件统一绑定在此元素上） -->
+        <div id="active-card" class="active-card">
           <!-- 左右滑动印章提示 -->
           <div id="stamp-forgot" class="stamp stamp-forgot">不记得</div>
           <div id="stamp-known" class="stamp stamp-known">记得</div>
@@ -200,12 +226,10 @@
             <!-- 正面：中文 -->
             <div class="card-face card-front">
               <div class="flex items-center justify-between gap-2">
-                <span id="front-type-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">
+                <span id="front-type-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-600">
                   单词
                 </span>
-                <span id="front-topic" class="text-[11px] font-medium text-slate-400 truncate max-w-[180px]">
-                  社交
-                </span>
+                <span id="front-topic" class="text-[11px] font-medium text-slate-400 truncate max-w-[180px]"></span>
               </div>
 
               <div class="my-auto text-center px-2">
@@ -218,19 +242,17 @@
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
-                <span>点击卡片翻转查看法语</span>
+                <span>轻点翻转查看法语</span>
               </div>
             </div>
 
             <!-- 背面：法语 -->
-            <div class="card-face card-back bg-gradient-to-b from-white to-slate-50/80">
+            <div class="card-face card-back bg-gradient-to-b from-white to-slate-50/90">
               <div class="flex items-center justify-between gap-2">
-                <span id="back-type-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">
+                <span id="back-type-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-600">
                   单词
                 </span>
-                <span id="back-topic" class="text-[11px] font-medium text-slate-400 truncate max-w-[180px]">
-                  社交
-                </span>
+                <span id="back-topic" class="text-[11px] font-medium text-slate-400 truncate max-w-[180px]"></span>
               </div>
 
               <div class="my-auto text-center px-2 space-y-4">
@@ -251,40 +273,34 @@
         </div>
       </div>
 
-      <!-- 底部圆形操作按钮 -->
-      <div class="mt-6 mb-2 flex items-center justify-center gap-10">
-        <!-- 不记得按钮 -->
-        <button id="btn-forgot"
-                class="w-16 h-16 rounded-full bg-white text-rose-500 shadow-md border border-rose-100 flex items-center justify-center active:scale-90 transition hover:bg-rose-50"
+      <!-- 底部两个极简操作按钮 -->
+      <div class="mt-6 mb-2 flex items-center justify-center gap-12">
+        <button id="btn-forgot" type="button"
+                class="flex flex-col items-center gap-1.5 group active:scale-90 transition"
                 aria-label="不记得（左滑）">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <div class="w-16 h-16 rounded-full bg-white text-rose-500 shadow-md border border-rose-100 flex items-center justify-center group-hover:bg-rose-50">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium text-slate-500">不记得</span>
         </button>
 
-        <!-- 翻转微提示按钮 -->
-        <button id="btn-flip"
-                class="w-11 h-11 rounded-full bg-slate-200/70 text-slate-600 flex items-center justify-center active:scale-90 transition hover:bg-slate-200"
-                aria-label="翻转卡片" title="翻转卡片">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
-
-        <!-- 记得按钮 -->
-        <button id="btn-known"
-                class="w-16 h-16 rounded-full bg-white text-emerald-500 shadow-md border border-emerald-100 flex items-center justify-center active:scale-90 transition hover:bg-emerald-50"
+        <button id="btn-known" type="button"
+                class="flex flex-col items-center gap-1.5 group active:scale-90 transition"
                 aria-label="记得（右滑）">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
+          <div class="w-16 h-16 rounded-full bg-white text-emerald-500 shadow-md border border-emerald-100 flex items-center justify-center group-hover:bg-emerald-50">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium text-slate-500">记得</span>
         </button>
       </div>
     </main>
 
-    <!-- 结算页面（刷完本轮后显示） -->
+    <!-- 结算页面 -->
     <section id="summary-view" class="hidden flex-1 flex flex-col">
-      <!-- 统计卡片 -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/70 mb-4 text-center">
         <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">本轮完成</div>
         <h2 id="summary-title" class="text-xl font-bold text-slate-800 mb-4">干得漂亮！</h2>
@@ -304,24 +320,22 @@
       <!-- 不记得的单词清单 -->
       <div class="flex-1 bg-white rounded-3xl p-4 shadow-sm border border-slate-200/70 flex flex-col min-h-0 mb-4">
         <div class="flex items-center justify-between mb-3 px-1">
-          <h3 class="text-sm font-bold text-slate-800">不记得的词条清单</h3>
+          <h3 class="text-sm font-bold text-slate-800">不记得的单词清单</h3>
           <span id="forgot-list-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-500">0</span>
         </div>
 
-        <div id="forgot-list-container" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 max-h-[340px] pr-0.5">
-          <!-- 动态插入不记得的词条 -->
-        </div>
+        <div id="forgot-list-container" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 max-h-[340px] pr-0.5"></div>
       </div>
 
       <!-- 结算页操作按钮 -->
       <div class="space-y-2.5 mt-auto">
-        <button id="btn-retry-forgot"
+        <button id="btn-retry-forgot" type="button"
                 class="w-full py-3.5 rounded-2xl bg-rose-500 text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition hover:bg-rose-600 disabled:opacity-40 disabled:pointer-events-none">
-          重刷不记得的词
+          再刷一次错词
         </button>
-        <button id="btn-new-round"
+        <button id="btn-new-round" type="button"
                 class="w-full py-3.5 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition hover:bg-slate-800">
-          开始新一组（随机50个）
+          重新开始随机50词
         </button>
       </div>
     </section>
@@ -336,16 +350,17 @@
   <script>
     /**
      * ============================================================
-     * 配置常量：与 HTML 放在同一目录（如 GitHub Pages）的 Excel 路径
+     * 配置常量
      * ============================================================
      */
     const DEFAULT_EXCEL_PATH = './vocab.xlsx';
     const MAX_CARDS_PER_ROUND = 50;
-    const SWIPE_THRESHOLD = 95; // 触发判定的滑动距离阈值 (px)
+    const TAP_MOVE_LIMIT = 10;     // 移动总距离小于 10px 判定为轻点翻转
+    const SWIPE_THRESHOLD = 80;    // 滑动超过 80px 判定为左滑/右滑
 
     /**
      * ============================================================
-     * 内置示例数据（当无法 fetch ./vocab.xlsx 时自动作为预览兜底）
+     * 内置示例数据（当无法 fetch ./vocab.xlsx 时自动兜底）
      * ============================================================
      */
     const SAMPLE_DATA = [
@@ -369,14 +384,14 @@
      * ============================================================
      */
     const state = {
-      allItems: [],        // 全量解析后的词条
+      allItems: [],
       currentFilter: 'all', // 'all' | 'word' | 'expr'
-      deck: [],            // 当前轮次牌堆（最多50张）
-      currentIndex: 0,     // 当前卡片索引
-      knownItems: [],      // 本轮标记“记得”
-      forgotItems: [],     // 本轮标记“不记得”
-      isFlipped: false,    // 当前卡片是否已翻转
-      isAnimating: false   // 是否正在执行飞出动画
+      deck: [],
+      currentIndex: 0,
+      knownItems: [],
+      forgotItems: [],
+      isFlipped: false,
+      isAnimating: false
     };
 
     /**
@@ -388,7 +403,6 @@
       sourceBadge: document.getElementById('source-badge'),
       excelUpload: document.getElementById('excel-upload'),
       noticeBar: document.getElementById('notice-bar'),
-      noticeText: document.getElementById('notice-text'),
       noticeClose: document.getElementById('notice-close'),
       filterBtns: document.querySelectorAll('.filter-btn'),
 
@@ -417,7 +431,6 @@
 
       btnForgot: document.getElementById('btn-forgot'),
       btnKnown: document.getElementById('btn-known'),
-      btnFlip: document.getElementById('btn-flip'),
 
       summaryTitle: document.getElementById('summary-title'),
       summaryKnownCount: document.getElementById('summary-known-count'),
@@ -454,9 +467,6 @@
       return copy;
     }
 
-    /**
-     * 规范化词条类型：区分「单词」与「万能表达」
-     */
     function normalizeType(raw) {
       const str = String(raw || '').trim().toLowerCase();
       if (
@@ -471,12 +481,8 @@
       return '单词';
     }
 
-    /**
-     * 根据字段别名智能提取行数据
-     */
     function pickField(row, candidates) {
       const keys = Object.keys(row);
-      // 1. 精确匹配（忽略大小写和空格）
       for (const cand of candidates) {
         const target = cand.toLowerCase();
         const foundKey = keys.find(k => k.trim().toLowerCase() === target);
@@ -484,7 +490,6 @@
           return String(row[foundKey]).trim();
         }
       }
-      // 2. 包含匹配
       for (const cand of candidates) {
         const target = cand.toLowerCase();
         const foundKey = keys.find(k => k.trim().toLowerCase().includes(target));
@@ -495,9 +500,6 @@
       return '';
     }
 
-    /**
-     * 使用 SheetJS 解析 ArrayBuffer，兼容多 Sheet（合并或识别 Sheet 名）
-     */
     function parseWorkbook(arrayBuffer) {
       const workbook = XLSX.read(arrayBuffer, { type: 'array' });
       const items = [];
@@ -527,26 +529,19 @@
       return items;
     }
 
-    /**
-     * 自动尝试 fetch 默认 Excel 文件
-     */
     async function loadDefaultExcel() {
       try {
         const response = await fetch(DEFAULT_EXCEL_PATH, { cache: 'no-cache' });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const buffer = await response.arrayBuffer();
         const parsed = parseWorkbook(buffer);
-        if (parsed.length === 0) {
-          throw new Error('Excel 文件中没有识别到有效词条');
-        }
+        if (parsed.length === 0) throw new Error('Excel 为空');
         state.allItems = parsed;
         els.sourceBadge.textContent = `vocab.xlsx (${parsed.length})`;
         els.noticeBar.classList.add('hidden');
         showToast(`已自动加载 ${parsed.length} 条词库`);
       } catch (err) {
-        console.warn('默认词库加载失败，回退至内置示例数据:', err);
+        console.warn('未读取到 ./vocab.xlsx，使用内置示例数据:', err);
         state.allItems = [...SAMPLE_DATA];
         els.sourceBadge.textContent = `示例 (${SAMPLE_DATA.length})`;
         els.noticeBar.classList.remove('hidden');
@@ -554,9 +549,6 @@
       startNewRound();
     }
 
-    /**
-     * 手动上传 Excel / CSV 文件解析
-     */
     function handleFileUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -575,7 +567,7 @@
           showToast(`成功导入 ${parsed.length} 条词条`);
           startNewRound();
         } catch (err) {
-          console.error('解析上传文件失败:', err);
+          console.error('解析失败:', err);
           showToast('文件解析失败，请检查是否为有效 Excel');
         } finally {
           event.target.value = '';
@@ -586,7 +578,7 @@
 
     /**
      * ============================================================
-     * 轮次控制与渲染
+     * 轮次与渲染逻辑
      * ============================================================
      */
     function getFilteredItems() {
@@ -607,7 +599,6 @@
         state.currentIndex = 0;
         state.knownItems = [];
         state.forgotItems = [];
-        showToast('当前分类暂无词条');
         renderEmptyDeck();
         return;
       }
@@ -670,7 +661,6 @@
       els.backFr.textContent = item.fr;
       els.backZh.textContent = item.zh;
 
-      // 控制背景堆叠卡显隐
       const hasNext = state.currentIndex + 1 < state.deck.length;
       els.nextCardPreview.style.opacity = hasNext ? '1' : '0';
     }
@@ -691,6 +681,16 @@
       els.cardInner.classList.toggle('is-flipped', state.isFlipped);
     }
 
+    function resetCardTransform(animated = true) {
+      els.activeCard.style.transition = animated
+        ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease'
+        : 'none';
+      els.activeCard.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
+      els.activeCard.style.opacity = '1';
+      els.stampForgot.style.opacity = '0';
+      els.stampKnown.style.opacity = '0';
+    }
+
     function commitSwipe(direction) {
       if (state.isAnimating || state.currentIndex >= state.deck.length) return;
       state.isAnimating = true;
@@ -698,13 +698,12 @@
       const isKnown = direction === 'right';
       const item = state.deck[state.currentIndex];
 
-      // 显示对应印章并让卡片飞出
       els.stampKnown.style.opacity = isKnown ? '1' : '0';
       els.stampForgot.style.opacity = isKnown ? '0' : '1';
 
       const exitX = isKnown ? window.innerWidth * 1.15 : -window.innerWidth * 1.15;
       const rotate = isKnown ? 18 : -18;
-      els.activeCard.style.transition = 'transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.28s ease';
+      els.activeCard.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.26s ease';
       els.activeCard.style.transform = `translate3d(${exitX}px, 24px, 0) rotate(${rotate}deg)`;
       els.activeCard.style.opacity = '0';
 
@@ -726,16 +725,6 @@
         }
         state.isAnimating = false;
       }, 260);
-    }
-
-    function resetCardTransform(animated = true) {
-      els.activeCard.style.transition = animated
-        ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease'
-        : 'none';
-      els.activeCard.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
-      els.activeCard.style.opacity = '1';
-      els.stampForgot.style.opacity = '0';
-      els.stampKnown.style.opacity = '0';
     }
 
     function showSummary() {
@@ -792,38 +781,61 @@
 
     /**
      * ============================================================
-     * 手势拖拽系统（同时支持 Touch 与 Mouse）
+     * 统一 Pointer Events 手势系统（彻底修复点击只闪不翻问题）
+     * 不再混用 touchstart/touchend 与 click，杜绝双重触发
      * ============================================================
      */
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let currentDeltaX = 0;
-    let isDragging = false;
-    let hasMoved = false;
+    const pointerState = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      startTime: 0,
+      dx: 0,
+      dy: 0,
+      isDragging: false
+    };
 
-    function onDragStart(clientX, clientY) {
+    els.activeCard.addEventListener('pointerdown', (e) => {
+      // 仅响应主按键（鼠标左键或单指触控）
       if (state.isAnimating || state.deck.length === 0) return;
-      isDragging = true;
-      hasMoved = false;
-      dragStartX = clientX;
-      dragStartY = clientY;
-      currentDeltaX = 0;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      pointerState.active = true;
+      pointerState.pointerId = e.pointerId;
+      pointerState.startX = e.clientX;
+      pointerState.startY = e.clientY;
+      pointerState.startTime = Date.now();
+      pointerState.dx = 0;
+      pointerState.dy = 0;
+      pointerState.isDragging = false;
+
+      // 捕获指针，确保滑出卡片边界也能收到 move/up
+      try {
+        els.activeCard.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
       els.activeCard.style.transition = 'none';
-    }
+    });
 
-    function onDragMove(clientX, clientY) {
-      if (!isDragging) return;
-      const dx = clientX - dragStartX;
-      const dy = clientY - dragStartY;
+    els.activeCard.addEventListener('pointermove', (e) => {
+      if (!pointerState.active || e.pointerId !== pointerState.pointerId) return;
 
-      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
-        hasMoved = true;
+      const dx = e.clientX - pointerState.startX;
+      const dy = e.clientY - pointerState.startY;
+      pointerState.dx = dx;
+      pointerState.dy = dy;
+
+      const dist = Math.hypot(dx, dy);
+
+      // 只有总移动距离 >= 10px 才进入拖动卡片模式
+      if (!pointerState.isDragging) {
+        if (dist < TAP_MOVE_LIMIT) return;
+        pointerState.isDragging = true;
       }
 
-      // 当水平位移明显时才驱动卡片
-      currentDeltaX = dx;
       const rotate = dx * 0.045;
-      els.activeCard.style.transform = `translate3d(${dx}px, ${dy * 0.15}px, 0) rotate(${rotate}deg)`;
+      els.activeCard.style.transform = `translate3d(${dx}px, ${dy * 0.14}px, 0) rotate(${rotate}deg)`;
 
       const progress = Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1);
       if (dx > 12) {
@@ -836,64 +848,47 @@
         els.stampForgot.style.opacity = '0';
         els.stampKnown.style.opacity = '0';
       }
-    }
+    });
 
-    function onDragEnd() {
-      if (!isDragging) return;
-      isDragging = false;
+    function finishPointer(e, canceled = false) {
+      if (!pointerState.active || (e && e.pointerId !== pointerState.pointerId)) return;
 
-      if (!hasMoved) {
-        // 视为轻点：翻转卡片
-        toggleFlip();
+      try {
+        els.activeCard.releasePointerCapture(pointerState.pointerId);
+      } catch (_) {}
+
+      const wasDragging = pointerState.isDragging;
+      const dx = pointerState.dx;
+      const dist = Math.hypot(pointerState.dx, pointerState.dy);
+
+      pointerState.active = false;
+      pointerState.pointerId = null;
+      pointerState.isDragging = false;
+
+      if (canceled) {
         resetCardTransform(true);
         return;
       }
 
-      if (currentDeltaX >= SWIPE_THRESHOLD) {
+      // 严格判定：总移动距离小于 10px 且未进入拖动模式 => 轻点翻转
+      if (!wasDragging && dist < TAP_MOVE_LIMIT) {
+        resetCardTransform(false);
+        toggleFlip();
+        return;
+      }
+
+      // 进入拖动模式后，超过阈值判定为左滑/右滑
+      if (dx >= SWIPE_THRESHOLD) {
         commitSwipe('right');
-      } else if (currentDeltaX <= -SWIPE_THRESHOLD) {
+      } else if (dx <= -SWIPE_THRESHOLD) {
         commitSwipe('left');
       } else {
         resetCardTransform(true);
       }
     }
 
-    // 绑定 Touch 事件
-    els.activeCard.addEventListener('touchstart', e => {
-      if (e.touches.length !== 1) return;
-      onDragStart(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-
-    els.activeCard.addEventListener('touchmove', e => {
-      if (!isDragging || e.touches.length !== 1) return;
-      onDragMove(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-
-    els.activeCard.addEventListener('touchend', () => {
-      onDragEnd();
-    });
-
-    els.activeCard.addEventListener('touchcancel', () => {
-      if (isDragging) {
-        isDragging = false;
-        resetCardTransform(true);
-      }
-    });
-
-    // 绑定 Mouse 事件（方便电脑预览调试）
-    els.activeCard.addEventListener('mousedown', e => {
-      onDragStart(e.clientX, e.clientY);
-    });
-
-    window.addEventListener('mousemove', e => {
-      if (!isDragging) return;
-      onDragMove(e.clientX, e.clientY);
-    });
-
-    window.addEventListener('mouseup', () => {
-      if (!isDragging) return;
-      onDragEnd();
-    });
+    els.activeCard.addEventListener('pointerup', (e) => finishPointer(e, false));
+    els.activeCard.addEventListener('pointercancel', (e) => finishPointer(e, true));
 
     /**
      * ============================================================
@@ -901,15 +896,12 @@
      * ============================================================
      */
     els.excelUpload.addEventListener('change', handleFileUpload);
-
-    els.noticeClose.addEventListener('click', () => {
-      els.noticeBar.classList.add('hidden');
-    });
+    els.noticeClose.addEventListener('click', () => els.noticeBar.classList.add('hidden'));
 
     els.filterBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const filter = btn.dataset.filter;
-        if (filter === state.currentFilter && els.studyView.classList.contains('hidden') === false) return;
+        if (filter === state.currentFilter && !els.studyView.classList.contains('hidden')) return;
 
         state.currentFilter = filter;
         els.filterBtns.forEach(b => {
@@ -927,7 +919,6 @@
 
     els.btnForgot.addEventListener('click', () => commitSwipe('left'));
     els.btnKnown.addEventListener('click', () => commitSwipe('right'));
-    els.btnFlip.addEventListener('click', () => toggleFlip());
 
     els.btnRetryForgot.addEventListener('click', () => {
       if (state.forgotItems.length > 0) {
@@ -939,7 +930,6 @@
       startNewRound();
     });
 
-    // 启动：自动尝试读取 ./vocab.xlsx
     window.addEventListener('DOMContentLoaded', loadDefaultExcel);
   </script>
 </body>
