@@ -2,2021 +2,945 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>法语变位 · 极简手机版</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>法语闪卡 · 极简随身背</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for Excel parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
   <style>
-    :root {
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --surface-soft: #f1f5f9;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --primary: #4f46e5;
-      --primary-hover: #4338ca;
-      --primary-soft: #eef2ff;
-      --success: #059669;
-      --success-soft: #ecfdf5;
-      --success-border: #10b981;
-      --danger: #e11d48;
-      --danger-soft: #fff1f2;
-      --danger-border: #fb7185;
-      --amber: #b45309;
-      --amber-soft: #fffbeb;
-      --radius: 16px;
-      --radius-sm: 10px;
-      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    /* 全局样式与防误触设置 */
     html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-      min-height: 100vh;
-      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f4f5f7;
+      color: #1f2937;
+      overscroll-behavior-y: none; /* 禁用手机端下拉刷新 */
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
 
-    body {
+    /* 卡片 3D 翻转容器 */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
       display: flex;
       flex-direction: column;
-      padding-bottom: 92px; /* space for sticky bottom action bar */
-    }
-
-    /* Top Bar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      background-color: #ffffff;
+      border-radius: 1.75rem;
+      box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.1), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      padding: 1.5rem;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
+    .card-back {
+      transform: rotateY(180deg);
     }
 
-    .brand-title {
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      white-space: nowrap;
+    /* 滑动手势容器：允许垂直滚动但优先拦截水平拖动 */
+    .swipe-area {
+      touch-action: pan-y;
     }
 
-    .meta-badge {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--amber);
-      background: var(--amber-soft);
-      padding: 3px 7px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .icon-pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      min-height: 36px;
-      padding: 0 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
+    /* 滑动印章动画 */
+    .stamp {
+      position: absolute;
+      top: 1.75rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 0.65rem;
       font-weight: 700;
-      cursor: pointer;
+      font-size: 1.15rem;
+      letter-spacing: 0.08em;
+      border-width: 3px;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 20;
+      transition: opacity 0.1s ease;
     }
 
-    .icon-pill.mistake-btn {
-      background: var(--danger-soft);
-      border-color: #fecdd3;
-      color: var(--danger);
+    .stamp-forgot {
+      right: 1.5rem;
+      color: #ef4444;
+      border-color: #ef4444;
+      transform: rotate(12deg);
+      background-color: rgba(254, 242, 242, 0.85);
     }
 
-    .icon-pill.gear-btn {
-      width: 36px;
-      padding: 0;
-      font-size: 16px;
+    .stamp-known {
+      left: 1.5rem;
+      color: #10b981;
+      border-color: #10b981;
+      transform: rotate(-12deg);
+      background-color: rgba(236, 253, 245, 0.85);
     }
 
-    /* Main Container */
-    .container {
-      width: 100%;
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 14px 14px 20px;
-      flex: 1;
-    }
-
-    /* Verb Card */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      box-shadow: var(--shadow);
-    }
-
-    .verb-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .verb-word-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .verb-inf {
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--primary);
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-    }
-
-    .tts-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 999px;
-      border: 1px solid #c7d2fe;
-      background: var(--primary-soft);
-      color: var(--primary);
-      font-size: 16px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .verb-back {
-      font-size: 15px;
-      font-weight: 600;
-      color: #334155;
-      margin-top: 6px;
-    }
-
-    .verb-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-
-    .badge {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: var(--surface-soft);
-      color: var(--text-muted);
-    }
-
-    .badge.group {
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .badge.progress {
-      background: var(--amber-soft);
-      color: var(--amber);
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 5px;
-      background: var(--surface-soft);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 12px;
-    }
-
-    .progress-fill {
-      height: 100%;
-      background: var(--primary);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-
-    /* Compact Horizontal Accent Bar */
-    .accent-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-      padding: 10px 0;
-      margin: 8px 0 4px;
-    }
-    .accent-bar::-webkit-scrollbar { display: none; }
-
-    .accent-key {
-      flex: 0 0 auto;
-      min-width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 17px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .accent-key:active {
-      background: var(--primary-soft);
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-
-    /* Question Body */
-    .tense-banner {
-      background: var(--primary-soft);
-      border: 1px solid #c7d2fe;
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .tense-banner-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: #312e81;
-    }
-    .tense-banner-sub {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--primary);
-    }
-
-    .single-box {
-      text-align: center;
-      padding: 14px 4px 8px;
-    }
-    .single-pronoun {
-      font-size: 24px;
-      font-weight: 800;
-      color: var(--text);
-      margin-bottom: 14px;
-    }
-
-    .text-input {
-      width: 100%;
-      min-height: 48px;
-      padding: 10px 14px;
-      font-size: 17px;
-      border-radius: 12px;
-      border: 1.5px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      outline: none;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .text-input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
-    }
-    .text-input.single-input {
-      font-size: 20px;
-      text-align: center;
-      min-height: 54px;
-    }
-    .text-input.ok {
-      border-color: var(--success-border);
-      background: var(--success-soft);
-      color: #065f46;
-      font-weight: 700;
-    }
-    .text-input.bad {
-      border-color: var(--danger-border);
-      background: var(--danger-soft);
-      color: #9f1239;
-    }
-
-    .hint-text {
-      font-size: 12px;
-      font-weight: 700;
-      margin-top: 4px;
-      min-height: 16px;
-      text-align: left;
-    }
-    .hint-text.center { text-align: center; font-size: 14px; margin-top: 8px; }
-    .hint-text.err { color: var(--danger); }
-    .hint-text.warn { color: var(--amber); }
-
-    /* 6-person rows */
-    .tense-block {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .tense-block:last-child { margin-bottom: 0; }
-
-    .tense-block-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .tense-block-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: var(--text);
-    }
-    .tense-block-fr {
-      font-size: 11px;
-      color: var(--text-muted);
-      display: block;
-    }
-    .mini-btns {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .mini-btn {
-      min-height: 30px;
-      padding: 0 9px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: #334155;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .mini-btn.primary {
-      background: var(--primary-soft);
-      border-color: #c7d2fe;
-      color: var(--primary);
-    }
-
-    .tense-status {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 10px;
-      border-radius: 8px;
-      margin-bottom: 10px;
+    /* 隐藏滚动条但保留滚动功能 */
+    .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
-    .tense-status.show { display: block; }
-    .tense-status.ok { background: var(--success-soft); color: var(--success); }
-    .tense-status.bad { background: var(--danger-soft); color: var(--danger); }
-    .tense-status.warn { background: var(--amber-soft); color: var(--amber); }
-
-    .person-row {
-      display: grid;
-      grid-template-columns: 62px 1fr;
-      gap: 8px;
-      align-items: start;
-      margin-bottom: 8px;
-    }
-    .person-row:last-child { margin-bottom: 0; }
-    .person-label {
-      font-size: 13px;
-      font-weight: 700;
-      color: #475569;
-      text-align: right;
-      padding-top: 13px;
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
 
-    .result-banner {
-      margin-top: 12px;
-      font-size: 13px;
-      font-weight: 700;
-      text-align: center;
-      min-height: 18px;
+    /* 底部安全区适配 */
+    .pb-safe {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
     }
-    .result-banner.ok { color: var(--success); }
-    .result-banner.bad { color: var(--danger); }
-    .result-banner.warn { color: var(--amber); }
-
-    /* Session Complete */
-    .complete-card {
-      text-align: center;
-      padding: 28px 18px;
-      background: var(--success-soft);
-      border: 2px solid #6ee7b7;
-      border-radius: var(--radius);
-    }
-    .complete-emoji { font-size: 42px; margin-bottom: 8px; }
-    .complete-title { font-size: 20px; font-weight: 800; color: #064e3b; margin: 0 0 6px; }
-    .complete-score { font-size: 44px; font-weight: 900; color: var(--primary); margin: 4px 0 8px; line-height: 1.1; }
-    .complete-praise {
-      background: #ffffff;
-      border: 1px solid #6ee7b7;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #065f46;
-      margin: 0 auto 18px;
-      max-width: 420px;
-    }
-    .complete-desc { font-size: 14px; color: #047857; margin: 0 0 18px; }
-    .complete-actions {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-
-    /* Sticky Bottom Action Bar */
-    .bottom-bar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-top: 1px solid var(--border);
-      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    }
-    .bottom-inner {
-      max-width: 560px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: 1fr 0.85fr 1fr;
-      gap: 8px;
-    }
-
-    .btn {
-      min-height: 46px;
-      border-radius: 12px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 15px;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 12px;
-    }
-    .btn.primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-    }
-    .btn.success {
-      background: var(--success);
-      border-color: var(--success);
-      color: #fff;
-    }
-    .btn.danger-soft {
-      background: var(--danger-soft);
-      border-color: #fecdd3;
-      color: var(--danger);
-    }
-    .btn:disabled {
-      background: #e2e8f0;
-      border-color: #e2e8f0;
-      color: #94a3b8;
-      cursor: not-allowed;
-    }
-
-    /* Drawer / Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(15, 23, 42, 0.48);
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-    }
-    .modal-backdrop.hidden { display: none; }
-
-    .sheet {
-      width: 100%;
-      max-width: 560px;
-      max-height: 88vh;
-      background: var(--surface);
-      border-radius: 20px 20px 0 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.16);
-    }
-    .sheet-header {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--bg);
-    }
-    .sheet-title {
-      font-size: 16px;
-      font-weight: 800;
-      margin: 0;
-    }
-    .close-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 999px;
-      border: none;
-      background: var(--surface-soft);
-      color: var(--text);
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .sheet-body {
-      padding: 16px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      flex: 1;
-    }
-
-    .field-group { margin-bottom: 16px; }
-    .field-label {
-      display: block;
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-
-    .mode-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-    .seg-btn {
-      min-height: 44px;
-      padding: 6px 4px;
-      border-radius: 10px;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      color: #334155;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-    }
-    .seg-btn.active {
-      border-color: var(--primary);
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .filter-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .select-input {
-      width: 100%;
-      min-height: 42px;
-      padding: 0 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .chip-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .chip {
-      min-height: 36px;
-      padding: 0 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: #475569;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .chip.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-    }
-
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 700;
-    }
-    .toggle-row input {
-      width: 20px;
-      height: 20px;
-      accent-color: var(--primary);
-    }
-
-    .sheet-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-    }
-    .sheet-actions .btn { flex: 1; font-size: 13px; min-height: 42px; }
-
-    /* Mistake Items */
-    .mistake-item {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: var(--bg);
-    }
-    .mistake-summary {
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-    }
-    .mistake-summary::-webkit-details-marker { display: none; }
-    .mistake-hist {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .hist-row {
-      font-size: 12px;
-      background: var(--surface);
-      padding: 7px 9px;
-      border-radius: 8px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    .strike { color: var(--danger); text-decoration: line-through; }
-    .right-ans { color: var(--success); font-weight: 700; }
-    .err-tag {
-      margin-left: auto;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 5px;
-      background: var(--amber-soft);
-      color: var(--amber);
-    }
-
-    .toast {
-      position: fixed;
-      top: 64px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 80;
-      background: #0f172a;
-      color: #fff;
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-      white-space: nowrap;
-      max-width: 90vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .toast.hidden { display: none; }
-    .hidden { display: none !important; }
   </style>
 </head>
-<body>
+<body class="min-h-screen flex justify-center">
 
-  <!-- Compact Top Bar -->
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-title">🇫🇷 法语变位</span>
-      <span id="visitBadge" class="meta-badge">-- 词 · -- · 第--次</span>
-    </div>
-    <div class="top-actions">
-      <button type="button" class="icon-pill mistake-btn" onclick="openMistakeModal()">
-        <span>📕 错题</span>
-        <span id="statMistakes">0</span>
+  <!-- 移动端居中主容器 -->
+  <div id="app" class="w-full max-w-[480px] min-h-screen flex flex-col bg-[#f4f5f7] px-4 pt-4 pb-safe relative overflow-x-hidden">
+
+    <!-- 顶部简洁导航栏 -->
+    <header class="flex items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-2 min-w-0">
+        <h1 class="text-lg font-bold tracking-tight text-slate-800 whitespace-nowrap">法语闪卡</h1>
+        <!-- 数据源状态微标 -->
+        <span id="source-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 truncate max-w-[110px]" title="当前词库来源">
+          示例数据
+        </span>
+      </div>
+
+      <!-- 上传 Excel 按钮 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" />
+        <label for="excel-upload"
+               class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-slate-700 text-xs font-medium shadow-sm border border-slate-200 active:scale-95 transition"
+               title="手动上传本地 Excel 词库">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0L8 8m4-4l4 4" />
+          </svg>
+          <span>上传词库</span>
+        </label>
+      </div>
+    </header>
+
+    <!-- 分类筛选切换栏 -->
+    <nav class="flex p-1 bg-slate-200/70 rounded-2xl mb-3" role="tablist" aria-label="词条分类筛选">
+      <button data-filter="all" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition bg-white text-slate-900 shadow-sm">
+        全部
       </button>
-      <button type="button" class="icon-pill gear-btn" onclick="openSettingsModal()" aria-label="设置">⚙️</button>
-    </div>
-  </header>
+      <button data-filter="word" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
+        单词
+      </button>
+      <button data-filter="expr" class="filter-btn flex-1 py-1.5 text-xs font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
+        万能表达
+      </button>
+    </nav>
 
-  <!-- Main Practice Area -->
-  <main class="container">
-    <section id="practiceCard" class="card">
-      <div id="verbHeader"></div>
-
-      <!-- Compact Horizontally-Scrollable Accent Bar -->
-      <div class="accent-bar" aria-label="快捷重音">
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'é')" onclick="insertChar(event,'é')">é</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'è')" onclick="insertChar(event,'è')">è</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'ê')" onclick="insertChar(event,'ê')">ê</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'ë')" onclick="insertChar(event,'ë')">ë</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'à')" onclick="insertChar(event,'à')">à</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'â')" onclick="insertChar(event,'â')">â</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'î')" onclick="insertChar(event,'î')">î</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'ï')" onclick="insertChar(event,'ï')">ï</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'ô')" onclick="insertChar(event,'ô')">ô</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'ù')" onclick="insertChar(event,'ù')">ù</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'û')" onclick="insertChar(event,'û')">û</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'ç')" onclick="insertChar(event,'ç')">ç</button>
-        <button type="button" class="accent-key" onmousedown="insertChar(event,'\'')" onclick="insertChar(event,'\'')">'</button>
+    <!-- 友好提示条（当自动加载 vocab.xlsx 失败时显示） -->
+    <div id="notice-bar" class="hidden mb-3 px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs leading-relaxed flex items-start justify-between gap-2">
+      <div id="notice-text">
+        未检测到默认词库 <code class="px-1 py-0.5 bg-amber-100 rounded text-[11px]">./vocab.xlsx</code>，当前已加载内置示例数据供预览体验。你也可以点击右上角手动上传 Excel 文件。
       </div>
+      <button id="notice-close" class="text-amber-500 hover:text-amber-700 p-0.5 shrink-0" aria-label="关闭提示">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
 
-      <div id="questionBody"></div>
-      <div id="resultSummary" class="result-banner"></div>
+    <!-- 进度条区域 -->
+    <section id="progress-section" class="mb-4">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1.5 px-0.5">
+        <span id="progress-text">0 / 0</span>
+        <span id="round-stats" class="flex items-center gap-2.5">
+          <span class="text-rose-500">✕ <b id="stat-forgot-inline">0</b></span>
+          <span class="text-emerald-600">✓ <b id="stat-known-inline">0</b></span>
+        </span>
+      </div>
+      <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-slate-800 rounded-full transition-all duration-300" style="width: 0%;"></div>
+      </div>
     </section>
 
-    <!-- Session Complete Banner -->
-    <section id="sessionCompleteBanner" class="complete-card hidden">
-      <div id="completeEmoji" class="complete-emoji">🎉</div>
-      <h2 class="complete-title">本组完成！</h2>
-      <div id="completeScore" class="complete-score">100%</div>
-      <div id="completePraise" class="complete-praise hidden"></div>
-      <p id="sessionCompleteDesc" class="complete-desc">你已完成了本组所有动词。</p>
-      <div class="complete-actions">
-        <button type="button" class="btn success" onclick="startNextSession()">继续下一组（10 词）</button>
-        <button type="button" class="btn" onclick="openMistakeModal()">📕 看错题</button>
+    <!-- 核心背词视图 -->
+    <main id="study-view" class="flex-1 flex flex-col justify-between">
+      <!-- 卡片堆叠区域 -->
+      <div class="relative flex-1 min-h-[360px] max-h-[480px] w-full my-auto flex items-center justify-center swipe-area">
+        <!-- 背景装饰卡片（营造堆叠层次感） -->
+        <div id="next-card-preview" class="absolute inset-0 w-full h-full bg-white/70 rounded-[1.75rem] border border-slate-200/70 shadow-sm scale-[0.95] translate-y-3 pointer-events-none transition-transform duration-300"></div>
+
+        <!-- 当前可交互卡片 -->
+        <div id="active-card" class="relative w-full h-full perspective-1000 cursor-grab active:cursor-grabbing z-10 select-none">
+          <!-- 左右滑动印章提示 -->
+          <div id="stamp-forgot" class="stamp stamp-forgot">不记得</div>
+          <div id="stamp-known" class="stamp stamp-known">记得</div>
+
+          <!-- 3D 翻转内层 -->
+          <div id="card-inner" class="card-inner">
+            <!-- 正面：中文 -->
+            <div class="card-face card-front">
+              <div class="flex items-center justify-between gap-2">
+                <span id="front-type-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">
+                  单词
+                </span>
+                <span id="front-topic" class="text-[11px] font-medium text-slate-400 truncate max-w-[180px]">
+                  社交
+                </span>
+              </div>
+
+              <div class="my-auto text-center px-2">
+                <div id="front-zh" class="text-2xl sm:text-[28px] font-bold text-slate-800 leading-snug break-words">
+                  加载中...
+                </div>
+              </div>
+
+              <div class="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>点击卡片翻转查看法语</span>
+              </div>
+            </div>
+
+            <!-- 背面：法语 -->
+            <div class="card-face card-back bg-gradient-to-b from-white to-slate-50/80">
+              <div class="flex items-center justify-between gap-2">
+                <span id="back-type-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">
+                  单词
+                </span>
+                <span id="back-topic" class="text-[11px] font-medium text-slate-400 truncate max-w-[180px]">
+                  社交
+                </span>
+              </div>
+
+              <div class="my-auto text-center px-2 space-y-4">
+                <div id="back-fr" class="text-2xl sm:text-[28px] font-bold text-slate-900 leading-snug break-words">
+                  ...
+                </div>
+                <div class="h-px w-12 bg-slate-200 mx-auto"></div>
+                <div id="back-zh" class="text-sm font-medium text-slate-500 leading-relaxed break-words">
+                  ...
+                </div>
+              </div>
+
+              <div class="text-center text-[11px] text-slate-400">
+                左滑不记得 · 右滑记得
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部圆形操作按钮 -->
+      <div class="mt-6 mb-2 flex items-center justify-center gap-10">
+        <!-- 不记得按钮 -->
+        <button id="btn-forgot"
+                class="w-16 h-16 rounded-full bg-white text-rose-500 shadow-md border border-rose-100 flex items-center justify-center active:scale-90 transition hover:bg-rose-50"
+                aria-label="不记得（左滑）">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+
+        <!-- 翻转微提示按钮 -->
+        <button id="btn-flip"
+                class="w-11 h-11 rounded-full bg-slate-200/70 text-slate-600 flex items-center justify-center active:scale-90 transition hover:bg-slate-200"
+                aria-label="翻转卡片" title="翻转卡片">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <!-- 记得按钮 -->
+        <button id="btn-known"
+                class="w-16 h-16 rounded-full bg-white text-emerald-500 shadow-md border border-emerald-100 flex items-center justify-center active:scale-90 transition hover:bg-emerald-50"
+                aria-label="记得（右滑）">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </button>
+      </div>
+    </main>
+
+    <!-- 结算页面（刷完本轮后显示） -->
+    <section id="summary-view" class="hidden flex-1 flex flex-col">
+      <!-- 统计卡片 -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/70 mb-4 text-center">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">本轮完成</div>
+        <h2 id="summary-title" class="text-xl font-bold text-slate-800 mb-4">干得漂亮！</h2>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-emerald-50/80 border border-emerald-100 p-3">
+            <div class="text-2xl font-bold text-emerald-600" id="summary-known-count">0</div>
+            <div class="text-xs font-medium text-emerald-700/80 mt-0.5">记得</div>
+          </div>
+          <div class="rounded-2xl bg-rose-50/80 border border-rose-100 p-3">
+            <div class="text-2xl font-bold text-rose-500" id="summary-forgot-count">0</div>
+            <div class="text-xs font-medium text-rose-700/80 mt-0.5">不记得</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 不记得的单词清单 -->
+      <div class="flex-1 bg-white rounded-3xl p-4 shadow-sm border border-slate-200/70 flex flex-col min-h-0 mb-4">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h3 class="text-sm font-bold text-slate-800">不记得的词条清单</h3>
+          <span id="forgot-list-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-500">0</span>
+        </div>
+
+        <div id="forgot-list-container" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 max-h-[340px] pr-0.5">
+          <!-- 动态插入不记得的词条 -->
+        </div>
+      </div>
+
+      <!-- 结算页操作按钮 -->
+      <div class="space-y-2.5 mt-auto">
+        <button id="btn-retry-forgot"
+                class="w-full py-3.5 rounded-2xl bg-rose-500 text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition hover:bg-rose-600 disabled:opacity-40 disabled:pointer-events-none">
+          重刷不记得的词
+        </button>
+        <button id="btn-new-round"
+                class="w-full py-3.5 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition hover:bg-slate-800">
+          开始新一组（随机50个）
+        </button>
       </div>
     </section>
-  </main>
 
-  <!-- Sticky Bottom Action Bar -->
-  <nav class="bottom-bar" aria-label="练习操作">
-    <div class="bottom-inner">
-      <button type="button" id="checkBtn" class="btn primary" onclick="checkAnswers()">检查</button>
-      <button type="button" class="btn" onclick="revealAnswers()">看答案</button>
-      <button type="button" id="nextBtn" class="btn success" onclick="nextQuestion()" disabled>下一题</button>
+    <!-- 轻量 Toast 提示 -->
+    <div id="toast" class="pointer-events-none fixed left-1/2 -translate-x-1/2 bottom-24 z-50 px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-lg opacity-0 transition-opacity duration-200 whitespace-nowrap">
+      提示信息
     </div>
-  </nav>
 
-  <!-- Settings Bottom Sheet -->
-  <div id="settingsModal" class="modal-backdrop hidden" onclick="backdropClose(event, 'settingsModal')">
-    <div class="sheet">
-      <div class="sheet-header">
-        <h2 class="sheet-title">⚙️ 练习设置</h2>
-        <button type="button" class="close-btn" onclick="closeSettingsModal()">✕</button>
-      </div>
-      <div class="sheet-body">
-        <div class="field-group">
-          <span class="field-label">练习模式</span>
-          <div class="mode-grid">
-            <button type="button" id="modeSingleBtn" class="seg-btn active" onclick="setMode('single')">单人称极速</button>
-            <button type="button" id="modeAll6Btn" class="seg-btn" onclick="setMode('all6')">整组 6 人称</button>
-            <button type="button" id="modeCompBtn" class="seg-btn" onclick="setMode('comprehensive')">全时态整合</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">筛选条件</span>
-          <div class="filter-grid">
-            <select id="themeFilter" class="select-input" onchange="applyFilters()">
-              <option value="ALL">全部主题</option>
-            </select>
-            <select id="sourceFilter" class="select-input" onchange="applyFilters()">
-              <option value="ALL">全部课次</option>
-            </select>
-            <select id="groupFilter" class="select-input" onchange="applyFilters()">
-              <option value="ALL">全部动词</option>
-              <option value="er">第一组 (-er)</option>
-              <option value="ir">第二组 (-ir)</option>
-              <option value="irreg">不规则/第三组</option>
-              <option value="pr">代词式 (se/s')</option>
-              <option value="mistakes">仅练错题本</option>
-            </select>
-            <select id="sessionSizeSelect" class="select-input" onchange="applyFilters()">
-              <option value="3">每组 3 词</option>
-              <option value="5">每组 5 词</option>
-              <option value="10" selected>每组 10 词</option>
-              <option value="15">每组 15 词</option>
-              <option value="20">每组 20 词</option>
-              <option value="ALL">全部词条</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">练习时态</span>
-          <div id="tenseChips" class="chip-wrap"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="toggle-row">
-            <span>严格检查重音符号</span>
-            <input type="checkbox" id="strictAccent" checked />
-          </label>
-        </div>
-
-        <div class="sheet-actions">
-          <button type="button" class="btn" onclick="shuffleDeck(); closeSettingsModal();">🔀 重新洗牌</button>
-          <label for="fileInput" class="btn" style="cursor:pointer;">📂 导入词库</label>
-          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)" />
-        </div>
-        <div id="verbCountNote" style="font-size:12px;color:#64748b;text-align:center;margin-top:12px;">
-          当前词库：0 个动词
-        </div>
-      </div>
-    </div>
   </div>
 
-  <!-- Mistake Notebook Bottom Sheet -->
-  <div id="mistakeModal" class="modal-backdrop hidden" onclick="backdropClose(event, 'mistakeModal')">
-    <div class="sheet">
-      <div class="sheet-header">
-        <h2 class="sheet-title">📕 错题本 (<span id="modalMistakeCount">0</span>)</h2>
-        <button type="button" class="close-btn" onclick="closeMistakeModal()">✕</button>
-      </div>
-      <div class="sheet-body">
-        <div class="sheet-actions" style="margin-top:0;margin-bottom:14px;">
-          <button type="button" class="btn success" onclick="startMistakeReview()">🎯 专项复习错题</button>
-          <button type="button" class="btn danger-soft" onclick="clearAllMistakes()">🗑️ 清空</button>
-        </div>
-        <div id="mistakeListBody"></div>
-      </div>
-    </div>
-  </div>
+  <script>
+    /**
+     * ============================================================
+     * 配置常量：与 HTML 放在同一目录（如 GitHub Pages）的 Excel 路径
+     * ============================================================
+     */
+    const DEFAULT_EXCEL_PATH = './vocab.xlsx';
+    const MAX_CARDS_PER_ROUND = 50;
+    const SWIPE_THRESHOLD = 95; // 触发判定的滑动距离阈值 (px)
 
-  <!-- Toast -->
-  <div id="toastMsg" class="toast hidden"></div>
+    /**
+     * ============================================================
+     * 内置示例数据（当无法 fetch ./vocab.xlsx 时自动作为预览兜底）
+     * ============================================================
+     */
+    const SAMPLE_DATA = [
+      { type: '单词', zh: '友善的，热情好客的', fr: 'accueillant(e)', topic: '社交' },
+      { type: '单词', zh: '可再生能源', fr: 'l’énergie renouvelable', topic: '环保' },
+      { type: '单词', zh: '减少浪费', fr: 'réduire le gaspillage', topic: '环保' },
+      { type: '单词', zh: '保持联系', fr: 'garder le contact', topic: '社交' },
+      { type: '单词', zh: '温室气体', fr: 'les gaz à effet de serre', topic: '环保' },
+      { type: '单词', zh: '彼此理解', fr: 'se comprendre mutuellement', topic: '社交' },
+      { type: '万能表达', zh: '就我而言，我认为……', fr: 'En ce qui me concerne, je pense que…', topic: '万能表达' },
+      { type: '万能表达', zh: '不可否认的是……', fr: 'Il est indéniable que…', topic: '万能表达' },
+      { type: '万能表达', zh: '一方面……另一方面……', fr: 'D’une part… d’autre part…', topic: '万能表达' },
+      { type: '万能表达', zh: '总而言之，我们可以说……', fr: 'En conclusion, on peut dire que…', topic: '万能表达' },
+      { type: '单词', zh: '生态足迹', fr: 'l’empreinte écologique', topic: '环保' },
+      { type: '万能表达', zh: '值得注意的是……', fr: 'Il convient de souligner que…', topic: '万能表达' }
+    ];
 
-<script>
-// ================= Built-in Verb Bank (Core + B1) =================
-const INITIAL_VERBS = [
-  // 核心高频不规则动词
-  { inf: "être", back: "是；存在", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "avoir", back: "有；拥有", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "aller", back: "去；走", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "faire", back: "做；干", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "pouvoir", back: "能；可以", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "vouloir", back: "想要；愿意", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "devoir", back: "必须；应该；欠", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "savoir", back: "知道；会", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "voir", back: "看见", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "venir", back: "来", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "tenir", back: "拿着；保持", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "partir", back: "出发；离开", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "ouvrir", back: "打开", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "offrir", back: "提供；赠送", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "lire", back: "阅读", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "écrire", back: "写", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "boire", back: "喝", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "croire", back: "相信；认为", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "connaître", back: "认识；了解", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "courir", back: "跑", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "mourir", back: "死去", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "naître", back: "出生", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "conduire", back: "驾驶；引导", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "envoyer", back: "寄送；发送", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "rire", back: "笑", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "plaire", back: "使高兴；讨人喜欢", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "battre", back: "打；击败", theme: "核心高频", source: "基础必备", pos: "v." },
-  { inf: "valoir", back: "值；值得", theme: "核心高频", source: "基础必备", pos: "v." },
-
-  // B1 课程动词库
-  { inf: "raccompagner", back: "送某人回家", theme: "会面与活动", source: "B1上 直播 1", pos: "v." },
-  { inf: "croiser", back: "偶遇", theme: "会面与活动", source: "B1上 直播 1", pos: "v." },
-  { inf: "sortir", back: "出门聚餐；外出", theme: "会面与活动", source: "B1上 直播 1", pos: "v." },
-  { inf: "prendre", back: "拿；去喝一杯", theme: "会面与活动", source: "B1上 直播 1", pos: "v." },
-  { inf: "poster", back: "发布到网上", theme: "会面与活动", source: "B1上 直播 1", pos: "v." },
-  { inf: "monter", back: "组装；上去", theme: "家庭", source: "B1上 直播 1", pos: "v." },
-  { inf: "nourrir", back: "喂养；哺育", theme: "家庭", source: "B1上 直播 1", pos: "v." },
-  { inf: "proposer", back: "提供，建议", theme: "其它", source: "B1上 直播 1", pos: "v." },
-  { inf: "vivre", back: "居住；生活", theme: "住所", source: "B1上 直播 2", pos: "v." },
-  { inf: "s'installer", back: "安顿；定居", theme: "住所", source: "B1上 直播 2", pos: "v.pr." },
-  { inf: "confier", back: "托付；吐露隐情", theme: "感情", source: "B1上 直播 2", pos: "v." },
-  { inf: "se confier", back: "倾诉；托付自己", theme: "感情", source: "B1上 直播 2", pos: "v.pr." },
-  { inf: "s'enrichir", back: "充实自己", theme: "感情", source: "B1上 直播 2", pos: "v.pr." },
-  { inf: "posséder", back: "拥有", theme: "物质生活", source: "B1上 直播 2", pos: "v." },
-  { inf: "gagner", back: "谋生；赢得", theme: "物质生活", source: "B1上 直播 2", pos: "v." },
-  { inf: "élever", back: "抚养孩子；提高", theme: "身份 / 状况", source: "B1上 直播 2", pos: "v." },
-  { inf: "joindre", back: "联系上某人；连接", theme: "身份 / 状况", source: "B1上 直播 2", pos: "v." },
-  { inf: "fuir", back: "逃离；逃避", theme: "身份 / 状况", source: "B1上 直播 2", pos: "v." },
-  { inf: "témoigner", back: "分享个人经历；见证", theme: "媒体", source: "B1上 直播 2", pos: "v." },
-  { inf: "acquérir", back: "获得", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "résider", back: "居住", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "compléter", back: "补充，使完整", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "prévoir", back: "规划，预料", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "atteindre", back: "达到", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "confondre", back: "混淆，搞错", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "réclamer", back: "要求", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "indiquer", back: "指出；指定", theme: "行政", source: "B1上 直播 3", pos: "v." },
-  { inf: "intégrer", back: "使融入", theme: "活动", source: "B1上 直播 3", pos: "v." },
-  { inf: "anticiper", back: "提前做；预料", theme: "活动", source: "B1上 直播 3", pos: "v." },
-  { inf: "accueillir", back: "迎接，接待", theme: "活动与事件", source: "B1上 直播 5", pos: "v." },
-  { inf: "célébrer", back: "庆祝", theme: "活动与事件", source: "B1上 直播 5", pos: "v." },
-  { inf: "fêter", back: "庆祝", theme: "活动与事件", source: "B1上 直播 5", pos: "v." },
-  { inf: "oser", back: "敢，敢于", theme: "状态", source: "B1上 直播 5", pos: "v." },
-  { inf: "avouer", back: "承认", theme: "状态", source: "B1上 直播 5", pos: "v." },
-  { inf: "quitter", back: "放弃；离开", theme: "状态", source: "B1上 直播 5", pos: "v." },
-  { inf: "remporter", back: "赢得胜利", theme: "艺术", source: "B1上 直播 6", pos: "v." },
-  { inf: "élaborer", back: "制作，制定，设计", theme: "艺术", source: "B1上 直播 6", pos: "v." },
-  { inf: "découvrir", back: "发现；探索", theme: "艺术", source: "B1上 直播 6", pos: "v." },
-  { inf: "voler", back: "偷；飞", theme: "状态", source: "B1上 直播 6", pos: "v." },
-  { inf: "recevoir", back: "收到；接纳，录取", theme: "教育", source: "B1上 直播 7", pos: "v." },
-  { inf: "recaler", back: "使不及格", theme: "教育", source: "B1上 直播 7", pos: "v." },
-  { inf: "camper", back: "扎营；野营", theme: "自然与环境", source: "B1上 直播 7", pos: "v." },
-  { inf: "mettre", back: "放；推出，出台", theme: "问题与解决办法", source: "B1上 直播 7", pos: "v." },
-  { inf: "subir", back: "忍受，遭受", theme: "问题与解决办法", source: "B1上 直播 7", pos: "v." },
-  { inf: "divorcer", back: "离婚", theme: "关系", source: "B1上 直播 9", pos: "v." },
-  { inf: "désirer", back: "希望，渴望", theme: "关系", source: "B1上 直播 9", pos: "v." },
-  { inf: "tomber", back: "落下；爱上", theme: "关系", source: "B1上 直播 9", pos: "v." },
-  { inf: "se comporter", back: "行为举止表现", theme: "关系", source: "B1上 直播 9", pos: "v.pr." },
-  { inf: "repousser", back: "推迟", theme: "变化与发展", source: "B1上 直播 9", pos: "v." },
-  { inf: "constater", back: "看到，观察到", theme: "变化与发展", source: "B1上 直播 9", pos: "v." },
-  { inf: "déménager", back: "搬家", theme: "变化与发展", source: "B1上 直播 9", pos: "v." },
-  { inf: "allonger", back: "延长", theme: "变化与发展", source: "B1上 直播 9", pos: "v." },
-  { inf: "dépenser", back: "花费，耗费", theme: "物质与经济", source: "B1上 直播 9", pos: "v." },
-  { inf: "subvenir", back: "满足需求", theme: "物质与经济", source: "B1上 直播 9", pos: "v." },
-  { inf: "paraître", back: "看起来；显得", theme: "外貌", source: "B1上 直播 9", pos: "v." },
-  { inf: "fréquenter", back: "经常去；往来", theme: "活动与参与", source: "B1上 直播 9", pos: "v." },
-  { inf: "poursuivre", back: "继续；追求", theme: "活动与参与", source: "B1上 直播 9", pos: "v." },
-  { inf: "investir", back: "投资；投入", theme: "活动与参与", source: "B1上 直播 9", pos: "v." },
-  { inf: "assumer", back: "承担，负责", theme: "活动与参与", source: "B1上 直播 9", pos: "v." },
-  { inf: "s'investir", back: "投入精力", theme: "活动与参与", source: "B1上 直播 9", pos: "v.pr." },
-  { inf: "se pencher", back: "关注，对…感兴趣", theme: "活动与参与", source: "B1上 直播 9", pos: "v.pr." },
-  { inf: "jouir", back: "享受；享有", theme: "活动与参与", source: "B1上 直播 9", pos: "v." },
-  { inf: "entreprendre", back: "着手进行", theme: "活动与参与", source: "B1上 直播 9", pos: "v." },
-  { inf: "décrire", back: "描述", theme: "现象与趋势", source: "B1上 直播 10", pos: "v." },
-  { inf: "tourner", back: "转；结果未成功", theme: "现象与趋势", source: "B1上 直播 10", pos: "v." },
-  { inf: "se lancer", back: "投入到某事中", theme: "措施与组织", source: "B1上 直播 10", pos: "v.pr." },
-  { inf: "rassembler", back: "使聚集", theme: "措施与组织", source: "B1上 直播 10", pos: "v." },
-  { inf: "se promener", back: "散步", theme: "环境", source: "B1上 直播 10", pos: "v.pr." },
-  { inf: "se mettre", back: "开始；到乡下去", theme: "环境", source: "B1上 直播 10", pos: "v.pr." },
-  { inf: "fleurir", back: "开花；蓬勃发展", theme: "环境", source: "B1上 直播 10", pos: "v." },
-  { inf: "retourner", back: "返回；回归本源", theme: "环境", source: "B1上 直播 10", pos: "v." },
-  { inf: "rajeunir", back: "使年轻", theme: "人际关系", source: "B1上 直播 10", pos: "v." },
-  { inf: "se souvenir", back: "想起；记得", theme: "人际关系", source: "B1上 直播 10", pos: "v.pr." },
-  { inf: "s'éloigner", back: "远离；疏远", theme: "人际关系", source: "B1上 直播 10", pos: "v.pr." },
-  { inf: "s'ouvrir", back: "对某地开放", theme: "建造与建筑", source: "B1上 直播 11", pos: "v.pr." },
-  { inf: "nettoyer", back: "清洁，清洗", theme: "建造与建筑", source: "B1上 直播 11", pos: "v." },
-  { inf: "apprécier", back: "赏识，欣赏", theme: "品质与评价", source: "B1上 直播 11", pos: "v." },
-  { inf: "soutenir", back: "支持，扶持", theme: "品质与评价", source: "B1上 直播 11", pos: "v." },
-  { inf: "comparer", back: "对比", theme: "品质与评价", source: "B1上 直播 11", pos: "v." },
-  { inf: "rester", back: "保持；停留", theme: "声誉与传统", source: "B1上 直播 11", pos: "v." },
-  { inf: "persister", back: "坚持", theme: "声誉与传统", source: "B1上 直播 11", pos: "v." },
-  { inf: "déclarer", back: "宣布，声明", theme: "沟通与对话", source: "B1上 直播 11", pos: "v." },
-  { inf: "crier", back: "喊叫；表达不满", theme: "沟通与对话", source: "B1上 直播 11", pos: "v." },
-  { inf: "susciter", back: "引起，激起", theme: "沟通与对话", source: "B1上 直播 11", pos: "v." },
-  { inf: "prévenir", back: "预防；提前通知", theme: "预防", source: "B1上 直播 11", pos: "v." },
-  { inf: "consommer", back: "消费", theme: "行为与消费", source: "B1上 直播 11", pos: "v." },
-  { inf: "éviter", back: "避免；规避", theme: "概念与观点", source: "B1下 直播 1", pos: "v." },
-  { inf: "préserver", back: "保护", theme: "概念与观点", source: "B1下 直播 1", pos: "v." },
-  { inf: "inciter", back: "鼓励；激励", theme: "活动与休闲", source: "B1下 直播 1", pos: "v." },
-  { inf: "manipuler", back: "控制；操控", theme: "活动与休闲", source: "B1下 直播 1", pos: "v." },
-  { inf: "rembourser", back: "偿还", theme: "工作与金融", source: "B1下 直播 1", pos: "v." },
-  { inf: "s'adresser", back: "对…讲；向…提出", theme: "交流与通信", source: "B1下 直播 2", pos: "v.pr." },
-  { inf: "se détendre", back: "放松", theme: "健康与舒适", source: "B1下 直播 2", pos: "v.pr." },
-  { inf: "assister", back: "辅助；出席", theme: "技术与网络", source: "B1下 直播 2", pos: "v." },
-  { inf: "débrancher", back: "拔电源；断网", theme: "技术与网络", source: "B1下 直播 2", pos: "v." },
-  { inf: "servir", back: "服务", theme: "商业与服务", source: "B1下 直播 3", pos: "v." },
-  { inf: "emprunter", back: "借用", theme: "商业与服务", source: "B1下 直播 3", pos: "v." },
-  { inf: "circuler", back: "循环，通行", theme: "商业与服务", source: "B1下 直播 3", pos: "v." },
-  { inf: "économiser", back: "节省，储蓄", theme: "管理与经济", source: "B1下 直播 3", pos: "v." },
-  { inf: "renouveler", back: "更新；重新开始", theme: "管理与经济", source: "B1下 直播 3", pos: "v." },
-  { inf: "interrompre", back: "打断，中断", theme: "管理与经济", source: "B1下 直播 3", pos: "v." },
-  { inf: "scanner", back: "扫描", theme: "技术与数码", source: "B1下 直播 5", pos: "v." },
-  { inf: "surveiller", back: "监视，监管", theme: "技术与数码", source: "B1下 直播 5", pos: "v." },
-  { inf: "espionner", back: "从事间谍活动", theme: "技术与数码", source: "B1下 直播 5", pos: "v." },
-  { inf: "accélérer", back: "加速", theme: "技术与数码", source: "B1下 直播 5", pos: "v." },
-  { inf: "s'accroître", back: "增长，增加", theme: "政治与经济", source: "B1下 直播 5", pos: "v.pr." },
-  { inf: "définir", back: "定义", theme: "沟通与信息", source: "B1下 直播 5", pos: "v." },
-  { inf: "échanger", back: "交换；交流", theme: "沟通与信息", source: "B1下 直播 5", pos: "v." },
-  { inf: "résister", back: "对抗，抵抗", theme: "行动与进程", source: "B1下 直播 5", pos: "v." },
-  { inf: "exister", back: "存在", theme: "行动与进程", source: "B1下 直播 5", pos: "v." },
-  { inf: "surchauffer", back: "使过热", theme: "能源与环境", source: "B1下 直播 6", pos: "v." },
-  { inf: "trier", back: "分类；筛选", theme: "能源与环境", source: "B1下 直播 6", pos: "v." },
-  { inf: "éteindre", back: "熄灭，关灯", theme: "能源与环境", source: "B1下 直播 6", pos: "v." },
-  { inf: "installer", back: "安装；安顿", theme: "能源与环境", source: "B1下 直播 6", pos: "v." },
-  { inf: "échouer", back: "失败", theme: "科学与医学", source: "B1下 直播 6", pos: "v." },
-  { inf: "décéder", back: "去世", theme: "科学与医学", source: "B1下 直播 6", pos: "v." },
-  { inf: "imiter", back: "模仿", theme: "概念与进程", source: "B1下 直播 6", pos: "v." },
-  { inf: "stagner", back: "停滞", theme: "概念与进程", source: "B1下 直播 6", pos: "v." },
-  { inf: "révolutionner", back: "使发生巨大变革", theme: "概念与进程", source: "B1下 直播 6", pos: "v." },
-  { inf: "décroître", back: "逐渐减少", theme: "概念与进程", source: "B1下 直播 6", pos: "v." },
-  { inf: "perfectionner", back: "使完善", theme: "概念与进程", source: "B1下 直播 6", pos: "v." },
-  { inf: "s'approprier", back: "将…据为己有", theme: "概念与进程", source: "B1下 直播 6", pos: "v.pr." },
-  { inf: "bouleverser", back: "打乱；震惊", theme: "情感与感觉", source: "B1下 直播 7", pos: "v." },
-  { inf: "marquer", back: "标记；深刻影响", theme: "情感与感觉", source: "B1下 直播 7", pos: "v." },
-  { inf: "pleurer", back: "哭", theme: "情感与感觉", source: "B1下 直播 7", pos: "v." },
-  { inf: "émouvoir", back: "使感动，使激动", theme: "情感与感觉", source: "B1下 直播 7", pos: "v." },
-  { inf: "exclure", back: "排除", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "sauver", back: "救助，拯救", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "trahir", back: "背叛", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "démocratiser", back: "使民主化；大众化", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "citer", back: "引用；举例", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "traîner", back: "拖拉；强行拉拽", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "financer", back: "提供资金，资助", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "mentir", back: "说谎", theme: "动作与行为", source: "B1下 直播 7", pos: "v." },
-  { inf: "implanter", back: "植入；建立", theme: "驾驶与交通", source: "B1下 直播 9", pos: "v." },
-  { inf: "rouler", back: "行驶", theme: "驾驶与交通", source: "B1下 直播 9", pos: "v." },
-  { inf: "inscrire", back: "注册，报名", theme: "行为与优点", source: "B1下 直播 9", pos: "v." },
-  { inf: "optimiser", back: "优化", theme: "行为与优点", source: "B1下 直播 9", pos: "v." },
-  { inf: "prouver", back: "证明", theme: "学业与分析", source: "B1下 直播 9", pos: "v." },
-  { inf: "expérimenter", back: "实验；尝试", theme: "学业与分析", source: "B1下 直播 9", pos: "v." },
-  { inf: "râler", back: "抱怨", theme: "沟通与互动", source: "B1下 直播 10", pos: "v." },
-  { inf: "scandaliser", back: "引起愤慨", theme: "沟通与互动", source: "B1下 直播 10", pos: "v." },
-  { inf: "rejeter", back: "排斥；排放", theme: "沟通与互动", source: "B1下 直播 10", pos: "v." },
-  { inf: "interroger", back: "提问", theme: "看法与感知", source: "B1下 直播 10", pos: "v." },
-  { inf: "pratiquer", back: "从事；实行", theme: "行动与做法", source: "B1下 直播 10", pos: "v." },
-  { inf: "saisir", back: "抓住", theme: "行动与做法", source: "B1下 直播 10", pos: "v." },
-  { inf: "détruire", back: "破坏，毁坏", theme: "行动与做法", source: "B1下 直播 10", pos: "v." },
-  { inf: "enfler", back: "肿胀", theme: "健康与卫生", source: "B1下 直播 11", pos: "v." },
-  { inf: "exploiter", back: "利用；开发；剥削", theme: "工作与经济", source: "B1下 直播 11", pos: "v." },
-  { inf: "employer", back: "雇佣；使用", theme: "工作与经济", source: "B1下 直播 11", pos: "v." },
-  { inf: "progresser", back: "进步", theme: "工作与经济", source: "B1下 直播 11", pos: "v." },
-  { inf: "personnaliser", back: "使个性化", theme: "交流与媒体", source: "B1下 直播 11", pos: "v." },
-  { inf: "diffuser", back: "散播", theme: "交流与媒体", source: "B1下 直播 11", pos: "v." },
-  { inf: "passer", back: "经过；开饭", theme: "日常生活", source: "B1下 直播 11", pos: "v." }
-];
-
-const PRONOUNS = ["je", "tu", "il/elle", "nous", "vous", "ils/elles"];
-const REFL_PRONOUNS = ["me", "te", "se", "nous", "vous", "se"];
-
-const TENSES = [
-  { id: "present", name: "直陈式现在时", fr: "Présent", defaultOn: true },
-  { id: "pc", name: "复合过去时", fr: "Passé composé", defaultOn: true },
-  { id: "imparfait", name: "未完成过去时", fr: "Imparfait", defaultOn: true },
-  { id: "futur", name: "简单将来时", fr: "Futur simple", defaultOn: true },
-  { id: "cond", name: "条件式现在时", fr: "Conditionnel présent", defaultOn: true },
-  { id: "subj", name: "虚拟式现在时", fr: "Subjonctif présent", defaultOn: true },
-  { id: "pqp", name: "愈过去时", fr: "Plus-que-parfait", defaultOn: false }
-];
-
-// ================= French Conjugation Engine =================
-const ETRE_VERBS = new Set([
-  "aller","venir","arriver","partir","entrer","sortir","monter","descendre",
-  "naître","mourir","rester","tomber","retourner","devenir","revenir","parvenir",
-  "intervenir","rentrer","passer","apparaître","disparaître","décéder"
-]);
-
-const IRREGULAR = {
-  "être": { pp: "été", aux: "avoir", present: ["suis","es","est","sommes","êtes","sont"], imparfait: ["étais","étais","était","étions","étiez","étaient"], futurStem: "ser", subj: ["sois","sois","soit","soyons","soyez","soient"] },
-  "avoir": { pp: "eu", aux: "avoir", present: ["ai","as","a","avons","avez","ont"], imparfait: ["avais","avais","avait","avions","aviez","avaient"], futurStem: "aur", subj: ["aie","aies","ait","ayons","ayez","aient"] },
-  "aller": { pp: "allé", aux: "être", present: ["vais","vas","va","allons","allez","vont"], futurStem: "ir", subj: ["aille","ailles","aille","allions","alliez","aillent"] },
-  "faire": { pp: "fait", aux: "avoir", present: ["fais","fais","fait","faisons","faites","font"], futurStem: "fer", subj: ["fasse","fasses","fasse","fassions","fassiez","fassent"] },
-  "dire": { pp: "dit", aux: "avoir", present: ["dis","dis","dit","disons","dites","disent"] },
-  "venir": { pp: "venu", aux: "être", present: ["viens","viens","vient","venons","venez","viennent"], futurStem: "viendr", subj: ["vienne","viennes","vienne","venions","veniez","viennent"] },
-  "subvenir": { alias: "venir", aux: "avoir" },
-  "devenir": { alias: "venir", aux: "être" },
-  "revenir": { alias: "venir", aux: "être" },
-  "prévenir": { alias: "venir", aux: "avoir" },
-  "souvenir": { alias: "venir", aux: "être" },
-  "tenir": { pp: "tenu", aux: "avoir", present: ["tiens","tiens","tient","tenons","tenez","tiennent"], futurStem: "tiendr", subj: ["tienne","tiennes","tienne","tenions","teniez","tiennent"] },
-  "soutenir": { alias: "tenir" },
-  "obtenir": { alias: "tenir" },
-  "maintenir": { alias: "tenir" },
-  "prendre": { pp: "pris", aux: "avoir", present: ["prends","prends","prend","prenons","prenez","prennent"], subj: ["prenne","prennes","prenne","prenions","preniez","prennent"] },
-  "entreprendre": { alias: "prendre" },
-  "apprendre": { alias: "prendre" },
-  "comprendre": { alias: "prendre" },
-  "pouvoir": { pp: "pu", aux: "avoir", present: ["peux","peux","peut","pouvons","pouvez","peuvent"], futurStem: "pourr", subj: ["puisse","puisses","puisse","puissions","puissiez","puissent"] },
-  "vouloir": { pp: "voulu", aux: "avoir", present: ["veux","veux","veut","voulons","voulez","veulent"], futurStem: "voudr", subj: ["veuille","veuilles","veuille","voulions","vouliez","veuillent"] },
-  "devoir": { pp: "dû", aux: "avoir", present: ["dois","dois","doit","devons","devez","doivent"], futurStem: "devr", subj: ["doive","doives","doive","devions","deviez","doivent"] },
-  "savoir": { pp: "su", aux: "avoir", present: ["sais","sais","sait","savons","savez","savent"], imparfait: ["savais","savais","savait","savions","saviez","savaient"], futurStem: "saur", subj: ["sache","saches","sache","sachions","sachiez","sachent"] },
-  "voir": { pp: "vu", aux: "avoir", present: ["vois","vois","voit","voyons","voyez","voient"], futurStem: "verr" },
-  "prévoir": { pp: "prévu", aux: "avoir", present: ["prévois","prévois","prévoit","prévoyons","prévoyez","prévoient"], futurStem: "prévoir" },
-  "émouvoir": { pp: "ému", aux: "avoir", present: ["émeus","émeus","émeut","émouvons","émouvez","émeuvent"], futurStem: "émouvr" },
-  "mettre": { pp: "mis", aux: "avoir", present: ["mets","mets","met","mettons","mettez","mettent"] },
-  "permettre": { alias: "mettre" },
-  "promettre": { alias: "mettre" },
-  "vivre": { pp: "vécu", aux: "avoir", present: ["vis","vis","vit","vivons","vivez","vivent"] },
-  "suivre": { pp: "suivi", aux: "avoir", present: ["suis","suis","suit","suivons","suivez","suivent"] },
-  "poursuivre": { alias: "suivre" },
-  "sortir": { pp: "sorti", aux: "être", present: ["sors","sors","sort","sortons","sortez","sortent"] },
-  "partir": { pp: "parti", aux: "être", present: ["pars","pars","part","partons","partez","partent"] },
-  "mentir": { pp: "menti", aux: "avoir", present: ["mens","mens","ment","mentons","mentez","mentent"] },
-  "servir": { pp: "servi", aux: "avoir", present: ["sers","sers","sert","servons","servez","servent"] },
-  "ouvrir": { pp: "ouvert", aux: "avoir", present: ["ouvre","ouvres","ouvre","ouvrons","ouvrez","ouvrent"] },
-  "offrir": { pp: "offert", aux: "avoir", present: ["offre","offres","offre","offrons","offrez","offrent"] },
-  "découvrir": { alias: "ouvrir" },
-  "accueillir": { pp: "accueilli", aux: "avoir", present: ["accueille","accueilles","accueille","accueillons","accueillez","accueillent"], futurStem: "accueiller" },
-  "lire": { pp: "lu", aux: "avoir", present: ["lis","lis","lit","lisons","lisez","lisent"] },
-  "écrire": { pp: "écrit", aux: "avoir", present: ["écris","écris","écrit","écrivons","écrivez","écrivent"] },
-  "décrire": { alias: "écrire" },
-  "inscrire": { alias: "écrire" },
-  "exclure": { pp: "exclu", aux: "avoir", present: ["exclus","exclus","exclut","excluons","excluez","excluent"] },
-  "boire": { pp: "bu", aux: "avoir", present: ["bois","bois","boit","buvons","buvez","boivent"], subj: ["boive","boives","boive","buvions","buviez","boivent"] },
-  "croire": { pp: "cru", aux: "avoir", present: ["crois","crois","croit","croyons","croyez","croient"] },
-  "connaître": { pp: "connu", aux: "avoir", present: ["connais","connais","connaît","connaissons","connaissez","connaissent"] },
-  "paraître": { pp: "paru", aux: "avoir", present: ["parais","parais","paraît","paraissons","paraissez","paraissent"] },
-  "accroître": { pp: "accru", aux: "avoir", present: ["accrois","accrois","accroît","accroissons","accroissez","accroissent"] },
-  "décroître": { pp: "décru", aux: "avoir", present: ["décrois","décrois","décroît","décroissons","décroissez","décroissent"] },
-  "recevoir": { pp: "reçu", aux: "avoir", present: ["reçois","reçois","reçoit","recevons","recevez","reçoivent"], futurStem: "recevr" },
-  "courir": { pp: "couru", aux: "avoir", present: ["cours","cours","court","courons","courez","courent"], futurStem: "courr" },
-  "mourir": { pp: "mort", aux: "être", present: ["meurs","meurs","meurt","mourons","mourez","meurent"], futurStem: "mourr" },
-  "naître": { pp: "né", aux: "être", present: ["nais","nais","naît","naissons","naissez","naissent"] },
-  "fuir": { pp: "fui", aux: "avoir", present: ["fuis","fuis","fuit","fuyons","fuyez","fuient"] },
-  "acquérir": { pp: "acquis", aux: "avoir", present: ["acquiers","acquiers","acquiert","acquérons","acquérez","acquièrent"], futurStem: "acquerr", subj: ["acquière","acquières","acquière","acquérions","acquériez","acquièrent"] },
-  "conduire": { pp: "conduit", aux: "avoir", present: ["conduis","conduis","conduit","conduisons","conduisez","conduisent"] },
-  "détruire": { alias: "conduire" },
-  "atteindre": { pp: "atteint", aux: "avoir", present: ["atteins","atteins","atteint","atteignons","atteignez","atteignent"] },
-  "éteindre": { alias: "atteindre" },
-  "joindre": { pp: "joint", aux: "avoir", present: ["joins","joins","joint","joignons","joignez","joignent"] },
-  "interrompre": { pp: "interrompu", aux: "avoir", present: ["interromps","interromps","interrompt","interrompons","interrompez","interrompent"] },
-  "envoyer": { pp: "envoyé", aux: "avoir", present: ["envoie","envoies","envoie","envoyons","envoyez","envoient"], futurStem: "enverr" },
-  "rire": { pp: "ri", aux: "avoir", present: ["ris","ris","rit","rions","riez","rient"] },
-  "plaire": { pp: "plu", aux: "avoir", present: ["plais","plais","plaît","plaisons","plaisez","plaisent"] },
-  "battre": { pp: "battu", aux: "avoir", present: ["bats","bats","bat","battons","battez","battent"] },
-  "valoir": { pp: "valu", aux: "avoir", present: ["vaux","vaux","vaut","valons","valez","valent"], futurStem: "vaudr", subj: ["vaille","vailles","vaille","valions","valiez","vaillent"] }
-};
-
-function resolveIrreg(base) {
-  const entry = IRREGULAR[base];
-  if (!entry) return null;
-  if (entry.alias) {
-    const target = IRREGULAR[entry.alias];
-    if (!target) return null;
-    const merged = Object.assign({}, target, entry);
-    delete merged.alias;
-    const prefix = base.slice(0, base.length - entry.alias.length);
-    if (prefix) {
-      if (!entry.pp) merged.pp = prefix + target.pp;
-      if (!entry.present) merged.present = target.present.map(x => prefix + x);
-      if (target.imparfait && !entry.imparfait) merged.imparfait = target.imparfait.map(x => prefix + x);
-      if (target.futurStem && !entry.futurStem) merged.futurStem = prefix + target.futurStem;
-      if (target.subj && !entry.subj) merged.subj = target.subj.map(x => prefix + x);
-    }
-    return merged;
-  }
-  return entry;
-}
-
-function getBaseInfo(inf) {
-  const raw = inf.trim().toLowerCase().replace(/’/g, "'");
-  if (raw.startsWith("se ")) return { raw, base: raw.slice(3).trim(), isRefl: true };
-  if (raw.startsWith("s'")) return { raw, base: raw.slice(2).trim(), isRefl: true };
-  return { raw, base: raw, isRefl: false };
-}
-
-function getVerbGroup(inf) {
-  const { base, isRefl } = getBaseInfo(inf);
-  if (isRefl) return "pr";
-  if (resolveIrreg(base)) return "irreg";
-  if (base.endsWith("er") && base !== "aller") return "er";
-  if (base.endsWith("ir")) return "ir";
-  return "irreg";
-}
-
-function conjugatePresentER(base) {
-  const stem = base.slice(0, -2);
-  const endings = ["e", "es", "e", "ons", "ez", "ent"];
-  if (base.endsWith("ger")) {
-    return [stem+"e", stem+"es", stem+"e", stem+"eons", stem+"ez", stem+"ent"];
-  }
-  if (base.endsWith("cer")) {
-    const cStem = stem.slice(0, -1) + "ç";
-    return [stem+"e", stem+"es", stem+"e", cStem+"ons", stem+"ez", stem+"ent"];
-  }
-  if (base.endsWith("oyer") || base.endsWith("uyer")) {
-    const iStem = stem.slice(0, -1) + "i";
-    return [iStem+"e", iStem+"es", iStem+"e", stem+"ons", stem+"ez", iStem+"ent"];
-  }
-  const acuteMatch = base.match(/^(.*)é([^aeiouyéèêë]+)er$/);
-  if (acuteMatch) {
-    const modStem = acuteMatch[1] + "è" + acuteMatch[2];
-    return [modStem+"e", modStem+"es", modStem+"e", stem+"ons", stem+"ez", modStem+"ent"];
-  }
-  const muteEMatch = base.match(/^(.*)e([^aeiouyéèêë])er$/);
-  if (muteEMatch) {
-    const cons = muteEMatch[2];
-    if (/(appeler|jeter|rappeler|projeter|rejeter|renouveler)$/.test(base)) {
-      const dblStem = muteEMatch[1] + "e" + cons + cons;
-      return [dblStem+"e", dblStem+"es", dblStem+"e", stem+"ons", stem+"ez", dblStem+"ent"];
-    }
-    const modStem = muteEMatch[1] + "è" + cons;
-    return [modStem+"e", modStem+"es", modStem+"e", stem+"ons", stem+"ez", modStem+"ent"];
-  }
-  return endings.map(e => stem + e);
-}
-
-function conjugatePresentIR(base) {
-  const stem = base.slice(0, -2);
-  return [stem+"is", stem+"is", stem+"it", stem+"issons", stem+"issez", stem+"issent"];
-}
-
-function conjugatePresentRE(base) {
-  const stem = base.slice(0, -2);
-  if (base.endsWith("dre")) return [stem+"s", stem+"s", stem, stem+"ons", stem+"ez", stem+"ent"];
-  return [stem+"s", stem+"s", stem+"t", stem+"ons", stem+"ez", stem+"ent"];
-}
-
-function startsWithVowelOrMuteH(word) {
-  return /^[aeiouyâàäéèêëîïôöùûüh]/i.test(word);
-}
-
-function addReflPronoun(idx, word) {
-  const rp = REFL_PRONOUNS[idx];
-  if ((rp === "me" || rp === "te" || rp === "se") && startsWithVowelOrMuteH(word)) {
-    return rp[0] + "'" + word;
-  }
-  return rp + " " + word;
-}
-
-function conjugateVerb(inf) {
-  const { base, isRefl } = getBaseInfo(inf);
-  const irr = resolveIrreg(base);
-  let present, pp, aux = isRefl ? "être" : (ETRE_VERBS.has(base) ? "être" : "avoir");
-  let futurStem, imparfait, subj;
-
-  if (irr) {
-    present = irr.present.slice();
-    pp = irr.pp;
-    if (!isRefl && irr.aux) aux = irr.aux;
-    futurStem = irr.futurStem || (base.endsWith("e") ? base.slice(0, -1) : base);
-    if (irr.imparfait) imparfait = irr.imparfait.slice();
-    if (irr.subj) subj = irr.subj.slice();
-  } else if (base.endsWith("er")) {
-    present = conjugatePresentER(base);
-    pp = base.slice(0, -2) + "é";
-    futurStem = base;
-    if (base.endsWith("oyer") || base.endsWith("uyer")) futurStem = base.slice(0, -3) + "ier";
-    if (/(renouveler|appeler|jeter|rejeter)$/.test(base)) {
-      const m = base.match(/^(.*)e([^aeiouy])er$/);
-      if (m) futurStem = m[1] + "e" + m[2] + m[2] + "er";
-    }
-  } else if (base.endsWith("ir")) {
-    present = conjugatePresentIR(base);
-    pp = base.slice(0, -2) + "i";
-    futurStem = base;
-  } else if (base.endsWith("re")) {
-    present = conjugatePresentRE(base);
-    pp = base.slice(0, -2) + "u";
-    futurStem = base.slice(0, -1);
-  } else {
-    present = conjugatePresentER(base);
-    pp = base;
-    futurStem = base;
-  }
-
-  if (!imparfait) {
-    const nousStem = present[3].endsWith("ons") ? present[3].slice(0, -3) : base.slice(0, -2);
-    const impEnds = ["ais", "ais", "ait", "ions", "iez", "aient"];
-    imparfait = impEnds.map(e => {
-      if (nousStem.endsWith("e") && e.startsWith("i") && base.endsWith("ger")) return nousStem.slice(0, -1) + e;
-      if (nousStem.endsWith("ç") && e.startsWith("i") && base.endsWith("cer")) return nousStem.slice(0, -1) + "c" + e;
-      return nousStem + e;
-    });
-  }
-
-  const futur = ["ai","as","a","ons","ez","ont"].map(e => futurStem + e);
-  const cond = ["ais","ais","ait","ions","iez","aient"].map(e => futurStem + e);
-
-  if (!subj) {
-    const ilsStem = present[5].endsWith("ent") ? present[5].slice(0, -3) : base.slice(0, -2);
-    const nousStem = present[3].endsWith("ons") ? present[3].slice(0, -3) : ilsStem;
-    let sNous = nousStem, sVous = nousStem;
-    if (base.endsWith("ger") && sNous.endsWith("e")) { sNous = sNous.slice(0, -1); sVous = sVous.slice(0, -1); }
-    if (base.endsWith("cer") && sNous.endsWith("ç")) { sNous = sNous.slice(0, -1) + "c"; sVous = sVous.slice(0, -1) + "c"; }
-    subj = [ilsStem+"e", ilsStem+"es", ilsStem+"e", sNous+"ions", sVous+"iez", ilsStem+"ent"];
-  }
-
-  const avoirPres = ["ai","as","a","avons","avez","ont"];
-  const etrePres = ["suis","es","est","sommes","êtes","sont"];
-  const avoirImp = ["avais","avais","avait","avions","aviez","avaient"];
-  const etreImp = ["étais","étais","était","étions","étiez","étaient"];
-
-  const pc = (aux === "être" ? etrePres : avoirPres).map((a, i) => isRefl ? addReflPronoun(i, a + " " + pp) : a + " " + pp);
-  const pqp = (aux === "être" ? etreImp : avoirImp).map((a, i) => isRefl ? addReflPronoun(i, a + " " + pp) : a + " " + pp);
-  const wrap = arr => isRefl ? arr.map((w, i) => addReflPronoun(i, w)) : arr;
-
-  return { present: wrap(present), pc, imparfait: wrap(imparfait), futur: wrap(futur), cond: wrap(cond), subj: wrap(subj), pqp };
-}
-
-// ================= State & Storage =================
-let allVerbs = INITIAL_VERBS.slice();
-let filteredVerbs = [];
-let deck = [];
-let deckIdx = 0;
-let mode = "single"; // 'single' | 'all6' | 'comprehensive'
-let selectedTenses = new Set(TENSES.filter(t => t.defaultOn).map(t => t.id));
-let currentVerb = null;
-let currentConj = null;
-let currentQuickTense = "present";
-let currentQuickPerson = 0;
-let lastFocusedInput = null;
-let isCurrentPassed = false;
-let sessionCorrect = 0;
-let sessionAnswered = 0;
-let currentVerbCounted = false;
-let mistakeRecords = loadMistakeRecords();
-
-const PRAISES = [
-  "太强了！10/10 全对，变位肌肉记忆已经稳稳拿捏！",
-  "满分通关！重音和词尾零失误，法语变位越来越稳了！",
-  "漂亮！本组 100% 正确，可以直接冲下一组了！"
-];
-
-function getTodayKey() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
-}
-
-function initHeaderDateAndVisits() {
-  const dateKey = getTodayKey();
-  const shortDate = dateKey.slice(5);
-  let visits = 1;
-  try {
-    const raw = localStorage.getItem("fr_trainer_visits");
-    const parsed = raw ? JSON.parse(raw) : {};
-    if (parsed.date === dateKey) visits = (parsed.count || 0) + 1;
-    localStorage.setItem("fr_trainer_visits", JSON.stringify({ date: dateKey, count: visits }));
-  } catch (e) {}
-  document.getElementById("visitBadge").textContent = `${allVerbs.length}词 · ${shortDate} · 第${visits}次`;
-}
-
-function loadMistakeRecords() {
-  try {
-    const raw = localStorage.getItem("fr_trainer_mistakes_v2");
-    return raw ? JSON.parse(raw) : {};
-  } catch (e) { return {}; }
-}
-
-function saveMistakeRecords() {
-  try {
-    localStorage.setItem("fr_trainer_mistakes_v2", JSON.stringify(mistakeRecords));
-  } catch (e) {}
-}
-
-function getMistakeCount() {
-  return Object.keys(mistakeRecords).length;
-}
-
-function stripAccents(str) {
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-}
-function norm(str) {
-  return str.trim().toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ");
-}
-
-function showToast(msg) {
-  const el = document.getElementById("toastMsg");
-  el.textContent = msg;
-  el.classList.remove("hidden");
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
-}
-
-function classifyErrorType(userVal, expected, tenseId, verbInf) {
-  const u = norm(userVal);
-  const e = norm(expected);
-  if (!u) return "留空";
-  if (stripAccents(u) === stripAccents(e)) return "重音错误";
-  const { isRefl } = getBaseInfo(verbInf);
-  if (isRefl) {
-    if (u.split(/['\s]/)[0] !== e.split(/['\s]/)[0]) return "反身代词";
-  }
-  if (tenseId === "pc" || tenseId === "pqp") {
-    const uw = u.split(/\s+/), ew = e.split(/\s+/);
-    if (uw.length !== ew.length || uw[0] !== ew[0]) return "助动词";
-    return "过去分词";
-  }
-  if (u.slice(0, Math.min(3, u.length)) === e.slice(0, Math.min(3, e.length))) return "词尾混淆";
-  return "词干拼写";
-}
-
-function recordMistake(verb, tenseId, personIdx, userVal, expected) {
-  const inf = verb.inf;
-  if (!mistakeRecords[inf]) {
-    mistakeRecords[inf] = { inf, back: verb.back || "", group: getVerbGroup(inf), count: 0, history: [] };
-  }
-  const rec = mistakeRecords[inf];
-  rec.count++;
-  rec.history.unshift({
-    tenseId,
-    tenseName: (TENSES.find(t => t.id === tenseId) || {}).name || tenseId,
-    personIdx,
-    pronoun: PRONOUNS[personIdx],
-    userVal: userVal || "(空)",
-    expected,
-    errType: classifyErrorType(userVal, expected, tenseId, inf)
-  });
-  if (rec.history.length > 20) rec.history.length = 20;
-  saveMistakeRecords();
-}
-
-// ================= UI Init & Filters =================
-function initTenseChips() {
-  const wrap = document.getElementById("tenseChips");
-  wrap.innerHTML = "";
-  TENSES.forEach(t => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "chip" + (selectedTenses.has(t.id) ? " active" : "");
-    btn.textContent = t.name;
-    btn.onclick = () => {
-      if (selectedTenses.has(t.id)) {
-        if (selectedTenses.size === 1) return;
-        selectedTenses.delete(t.id);
-      } else {
-        selectedTenses.add(t.id);
-      }
-      initTenseChips();
-      if (!selectedTenses.has(currentQuickTense)) {
-        currentQuickTense = [...selectedTenses][0];
-      }
-      renderQuestion();
+    /**
+     * ============================================================
+     * 应用状态
+     * ============================================================
+     */
+    const state = {
+      allItems: [],        // 全量解析后的词条
+      currentFilter: 'all', // 'all' | 'word' | 'expr'
+      deck: [],            // 当前轮次牌堆（最多50张）
+      currentIndex: 0,     // 当前卡片索引
+      knownItems: [],      // 本轮标记“记得”
+      forgotItems: [],     // 本轮标记“不记得”
+      isFlipped: false,    // 当前卡片是否已翻转
+      isAnimating: false   // 是否正在执行飞出动画
     };
-    wrap.appendChild(btn);
-  });
-}
 
-function populateFilters() {
-  const themeSel = document.getElementById("themeFilter");
-  const sourceSel = document.getElementById("sourceFilter");
-  const curTheme = themeSel.value, curSource = sourceSel.value;
+    /**
+     * ============================================================
+     * DOM 引用
+     * ============================================================
+     */
+    const els = {
+      sourceBadge: document.getElementById('source-badge'),
+      excelUpload: document.getElementById('excel-upload'),
+      noticeBar: document.getElementById('notice-bar'),
+      noticeText: document.getElementById('notice-text'),
+      noticeClose: document.getElementById('notice-close'),
+      filterBtns: document.querySelectorAll('.filter-btn'),
 
-  const themes = [...new Set(allVerbs.map(v => v.theme).filter(Boolean))].sort();
-  const sources = [...new Set(allVerbs.map(v => v.source).filter(Boolean))].sort();
+      progressSection: document.getElementById('progress-section'),
+      progressText: document.getElementById('progress-text'),
+      progressBar: document.getElementById('progress-bar'),
+      statForgotInline: document.getElementById('stat-forgot-inline'),
+      statKnownInline: document.getElementById('stat-known-inline'),
 
-  themeSel.innerHTML = `<option value="ALL">全部主题 (${allVerbs.length})</option>` +
-    themes.map(t => `<option value="${t}">${t}</option>`).join("");
-  sourceSel.innerHTML = `<option value="ALL">全部课次</option>` +
-    sources.map(s => `<option value="${s}">${s}</option>`).join("");
+      studyView: document.getElementById('study-view'),
+      summaryView: document.getElementById('summary-view'),
 
-  if (themes.includes(curTheme)) themeSel.value = curTheme;
-  if (sources.includes(curSource)) sourceSel.value = curSource;
-  document.getElementById("verbCountNote").textContent = `当前词库：${allVerbs.length} 个动词`;
-}
+      activeCard: document.getElementById('active-card'),
+      cardInner: document.getElementById('card-inner'),
+      nextCardPreview: document.getElementById('next-card-preview'),
+      stampForgot: document.getElementById('stamp-forgot'),
+      stampKnown: document.getElementById('stamp-known'),
 
-function applyFilters() {
-  const theme = document.getElementById("themeFilter").value;
-  const source = document.getElementById("sourceFilter").value;
-  const group = document.getElementById("groupFilter").value;
+      frontTypeBadge: document.getElementById('front-type-badge'),
+      backTypeBadge: document.getElementById('back-type-badge'),
+      frontTopic: document.getElementById('front-topic'),
+      backTopic: document.getElementById('back-topic'),
+      frontZh: document.getElementById('front-zh'),
+      backFr: document.getElementById('back-fr'),
+      backZh: document.getElementById('back-zh'),
 
-  filteredVerbs = allVerbs.filter(v => {
-    if (theme !== "ALL" && v.theme !== theme) return false;
-    if (source !== "ALL" && v.source !== source) return false;
-    if (group === "mistakes") return Boolean(mistakeRecords[v.inf]);
-    if (group !== "ALL" && getVerbGroup(v.inf) !== group) return false;
-    return true;
-  });
-  shuffleDeck();
-}
+      btnForgot: document.getElementById('btn-forgot'),
+      btnKnown: document.getElementById('btn-known'),
+      btnFlip: document.getElementById('btn-flip'),
 
-function shuffleDeck() {
-  const pool = filteredVerbs.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const sizeVal = document.getElementById("sessionSizeSelect").value;
-  const limit = sizeVal === "ALL" ? pool.length : Math.min(parseInt(sizeVal, 10) || 10, pool.length);
-  deck = pool.slice(0, limit);
-  deckIdx = 0;
-  sessionCorrect = 0;
-  sessionAnswered = 0;
-  document.getElementById("sessionCompleteBanner").classList.add("hidden");
-  document.getElementById("practiceCard").classList.remove("hidden");
-  document.querySelector(".bottom-bar").classList.remove("hidden");
-  nextQuestion(true);
-}
+      summaryTitle: document.getElementById('summary-title'),
+      summaryKnownCount: document.getElementById('summary-known-count'),
+      summaryForgotCount: document.getElementById('summary-forgot-count'),
+      forgotListBadge: document.getElementById('forgot-list-badge'),
+      forgotListContainer: document.getElementById('forgot-list-container'),
+      btnRetryForgot: document.getElementById('btn-retry-forgot'),
+      btnNewRound: document.getElementById('btn-new-round'),
 
-function startNextSession() {
-  shuffleDeck();
-}
+      toast: document.getElementById('toast')
+    };
 
-function setMode(newMode) {
-  mode = newMode;
-  document.getElementById("modeSingleBtn").classList.toggle("active", mode === "single");
-  document.getElementById("modeAll6Btn").classList.toggle("active", mode === "all6");
-  document.getElementById("modeCompBtn").classList.toggle("active", mode === "comprehensive");
-  renderQuestion();
-}
-
-function nextQuestion(isReset = false) {
-  if (!deck.length) {
-    document.getElementById("verbHeader").innerHTML = "";
-    document.getElementById("questionBody").innerHTML =
-      `<div style="text-align:center;padding:30px 10px;color:#64748b;font-size:14px;">当前筛选下没有动词，请点右上角 ⚙️ 调整。</div>`;
-    document.getElementById("resultSummary").textContent = "";
-    document.getElementById("nextBtn").disabled = true;
-    return;
-  }
-  if (!isReset) {
-    if (!isCurrentPassed) {
-      const res = document.getElementById("resultSummary");
-      res.className = "result-banner bad";
-      res.textContent = "请先检查全部答对或点「看答案」后再进入下一题";
-      return;
+    /**
+     * ============================================================
+     * 工具函数
+     * ============================================================
+     */
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.classList.add('opacity-0');
+      }, 2200);
     }
-    deckIdx++;
-    if (deckIdx >= deck.length) {
-      const rate = deck.length ? Math.round((sessionCorrect / deck.length) * 100) : 0;
-      document.getElementById("practiceCard").classList.add("hidden");
-      document.querySelector(".bottom-bar").classList.add("hidden");
-      document.getElementById("sessionCompleteBanner").classList.remove("hidden");
-      document.getElementById("completeScore").textContent = `${rate}%`;
-      document.getElementById("completeEmoji").textContent = rate === 100 ? "🏆" : "🎉";
-      const praiseEl = document.getElementById("completePraise");
-      if (rate === 100) {
-        praiseEl.textContent = PRAISES[Math.floor(Math.random() * PRAISES.length)];
-        praiseEl.classList.remove("hidden");
-        document.getElementById("sessionCompleteDesc").textContent = `本组答对 ${sessionCorrect} / ${deck.length} 词，完美通关！`;
-      } else {
-        praiseEl.classList.add("hidden");
-        document.getElementById("sessionCompleteDesc").textContent = `本组答对 ${sessionCorrect} / ${deck.length} 词，错题已自动记入错题本。`;
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
       }
-      return;
+      return copy;
     }
-  }
-  isCurrentPassed = false;
-  currentVerbCounted = false;
-  const nextBtn = document.getElementById("nextBtn");
-  nextBtn.disabled = true;
-  nextBtn.textContent = deckIdx === deck.length - 1 ? "完成" : "下一题";
 
-  currentVerb = deck[deckIdx];
-  currentConj = conjugateVerb(currentVerb.inf);
-  const activeTenses = [...selectedTenses];
-  currentQuickTense = activeTenses[Math.floor(Math.random() * activeTenses.length)];
-  currentQuickPerson = Math.floor(Math.random() * 6);
-  renderQuestion();
-}
-
-function speakWord(text) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = (currentVerb && currentVerb.lang) || "fr-FR";
-  u.rate = 0.9;
-  window.speechSynthesis.speak(u);
-}
-
-function renderQuestion() {
-  if (!currentVerb) return;
-  const grpMap = { er: "-er", ir: "-ir", irreg: "不规则", pr: "代词式" };
-  const pct = Math.round((deckIdx / Math.max(deck.length, 1)) * 100);
-
-  document.getElementById("verbHeader").innerHTML = `
-    <div class="verb-top">
-      <div>
-        <div class="verb-word-row">
-          <span class="verb-inf">${currentVerb.inf}</span>
-          <button type="button" class="tts-btn" onclick="speakWord('${currentVerb.inf.replace(/'/g, "\\'")}')" aria-label="朗读">🔊</button>
-        </div>
-        <div class="verb-back">${currentVerb.back || "(无释义)"}</div>
-      </div>
-    </div>
-    <div class="verb-badges">
-      <span class="badge group">${grpMap[getVerbGroup(currentVerb.inf)] || ""}</span>
-      <span class="badge progress">${deckIdx + 1} / ${deck.length}</span>
-    </div>
-    <div class="progress-track"><div class="progress-fill" style="width:${Math.max(pct, 6)}%"></div></div>
-  `;
-
-  document.getElementById("resultSummary").textContent = "";
-  const body = document.getElementById("questionBody");
-
-  if (mode === "single") {
-    const tObj = TENSES.find(t => t.id === currentQuickTense) || TENSES[0];
-    body.innerHTML = `
-      <div class="tense-banner">
-        <span class="tense-banner-title">${tObj.name}</span>
-        <span class="tense-banner-sub">${tObj.fr}</span>
-      </div>
-      <div class="single-box">
-        <div class="single-pronoun">${PRONOUNS[currentQuickPerson]} ______</div>
-        <input type="text" class="text-input single-input"
-          data-tense="${tObj.id}" data-person="${currentQuickPerson}"
-          autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-          placeholder="输入变位..." />
-        <div id="hint-${tObj.id}-${currentQuickPerson}" class="hint-text center"></div>
-      </div>
-    `;
-  } else if (mode === "all6") {
-    const tObj = TENSES.find(t => t.id === currentQuickTense) || TENSES[0];
-    body.innerHTML = `
-      <div class="tense-banner">
-        <span class="tense-banner-title">${tObj.name}</span>
-        <span class="tense-banner-sub">${tObj.fr} · 6人称</span>
-      </div>
-      <div class="tense-block">
-        ${PRONOUNS.map((p, idx) => `
-          <div class="person-row">
-            <div class="person-label">${p}</div>
-            <div>
-              <input type="text" class="text-input"
-                data-tense="${tObj.id}" data-person="${idx}"
-                autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
-              <div id="hint-${tObj.id}-${idx}" class="hint-text"></div>
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    `;
-  } else {
-    const activeTenses = TENSES.filter(t => selectedTenses.has(t.id));
-    body.innerHTML = activeTenses.map(t => `
-      <div class="tense-block">
-        <div class="tense-block-head">
-          <div>
-            <span class="tense-block-title">${t.name}</span>
-            <span class="tense-block-fr">${t.fr}</span>
-          </div>
-          <div class="mini-btns">
-            <button type="button" class="mini-btn primary" onclick="checkSingleTense('${t.id}')">检查</button>
-            <button type="button" class="mini-btn" onclick="revealSingleTense('${t.id}')">答案</button>
-          </div>
-        </div>
-        <div id="tense-status-${t.id}" class="tense-status"></div>
-        ${PRONOUNS.map((p, idx) => `
-          <div class="person-row">
-            <div class="person-label">${p}</div>
-            <div>
-              <input type="text" class="text-input"
-                data-tense="${t.id}" data-person="${idx}"
-                autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
-              <div id="hint-${t.id}-${idx}" class="hint-text"></div>
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    `).join("");
-  }
-
-  const inputs = body.querySelectorAll("input[type='text']");
-  inputs.forEach((inp, i) => {
-    inp.addEventListener("focus", () => { lastFocusedInput = inp; });
-    inp.addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (i === inputs.length - 1) checkAnswers();
-        else inputs[i + 1].focus();
+    /**
+     * 规范化词条类型：区分「单词」与「万能表达」
+     */
+    function normalizeType(raw) {
+      const str = String(raw || '').trim().toLowerCase();
+      if (
+        str.includes('万能') ||
+        str.includes('表达') ||
+        str.includes('句') ||
+        str.includes('expr') ||
+        str.includes('phrase')
+      ) {
+        return '万能表达';
       }
-    });
-  });
-  if (inputs[0]) {
-    lastFocusedInput = inputs[0];
-  }
-}
-
-function insertChar(e, ch) {
-  e.preventDefault();
-  if (e.type === "click" && window._justMouseDown) { window._justMouseDown = false; return; }
-  if (e.type === "mousedown") window._justMouseDown = true;
-  const inp = lastFocusedInput;
-  if (!inp) return;
-  const start = inp.selectionStart ?? inp.value.length;
-  const end = inp.selectionEnd ?? inp.value.length;
-  inp.value = inp.value.slice(0, start) + ch + inp.value.slice(end);
-  inp.focus();
-  inp.setSelectionRange(start + ch.length, start + ch.length);
-}
-
-function checkSingleTense(tId) {
-  const inputs = document.querySelectorAll(`#questionBody input[data-tense="${tId}"]`);
-  if (!inputs.length) return;
-  const strict = document.getElementById("strictAccent").checked;
-  let right = 0, total = inputs.length;
-
-  inputs.forEach(inp => {
-    const pIdx = parseInt(inp.dataset.person, 10);
-    const expected = currentConj[tId][pIdx];
-    const userVal = norm(inp.value);
-    const expNorm = norm(expected);
-    const hint = document.getElementById(`hint-${tId}-${pIdx}`);
-
-    inp.classList.remove("ok", "bad");
-    if (hint) { hint.textContent = ""; hint.className = "hint-text"; }
-
-    if (userVal === expNorm) {
-      inp.classList.add("ok");
-      right++;
-    } else if (!strict && stripAccents(userVal) === stripAccents(expNorm) && userVal !== "") {
-      inp.classList.add("ok");
-      if (hint) { hint.classList.add("warn"); hint.textContent = "重音略有差异"; }
-      right++;
-    } else {
-      inp.classList.add("bad");
-      if (hint) { hint.classList.add("err"); hint.textContent = "✗ 拼写有误，点「看答案」查看"; }
-      recordMistake(currentVerb, tId, pIdx, inp.value.trim(), expected);
+      return '单词';
     }
-  });
 
-  const statusEl = document.getElementById(`tense-status-${tId}`);
-  if (statusEl) {
-    statusEl.className = "tense-status show " + (right === total ? "ok" : "bad");
-    statusEl.textContent = right === total ? `✓ 全对 (${right}/${total})` : `✗ 答对 ${right}/${total}，请修正标红项`;
-  }
-  updateMistakeBadges();
-}
-
-function revealSingleTense(tId) {
-  const inputs = document.querySelectorAll(`#questionBody input[data-tense="${tId}"]`);
-  inputs.forEach(inp => {
-    const pIdx = parseInt(inp.dataset.person, 10);
-    inp.value = currentConj[tId][pIdx];
-    inp.classList.remove("bad");
-    inp.classList.add("ok");
-    const hint = document.getElementById(`hint-${tId}-${pIdx}`);
-    if (hint) hint.textContent = "";
-  });
-  const statusEl = document.getElementById(`tense-status-${tId}`);
-  if (statusEl) {
-    statusEl.className = "tense-status show warn";
-    statusEl.textContent = "已填入参考答案";
-  }
-}
-
-function checkAnswers() {
-  const inputs = document.querySelectorAll("#questionBody input[type='text']");
-  if (!inputs.length) return;
-  const strict = document.getElementById("strictAccent").checked;
-  let right = 0, total = inputs.length;
-
-  inputs.forEach(inp => {
-    const tId = inp.dataset.tense;
-    const pIdx = parseInt(inp.dataset.person, 10);
-    const expected = currentConj[tId][pIdx];
-    const userVal = norm(inp.value);
-    const expNorm = norm(expected);
-    const hint = document.getElementById(`hint-${tId}-${pIdx}`);
-    const isSingle = mode === "single";
-
-    inp.classList.remove("ok", "bad");
-    if (hint) { hint.textContent = ""; hint.className = "hint-text" + (isSingle ? " center" : ""); }
-
-    if (userVal === expNorm) {
-      inp.classList.add("ok");
-      right++;
-    } else if (!strict && stripAccents(userVal) === stripAccents(expNorm) && userVal !== "") {
-      inp.classList.add("ok");
-      if (hint) { hint.classList.add("warn"); hint.textContent = "重音略有差异"; }
-      right++;
-    } else {
-      inp.classList.add("bad");
-      if (hint) { hint.classList.add("err"); hint.textContent = "✗ 拼写有误，点「看答案」查看"; }
-      recordMistake(currentVerb, tId, pIdx, inp.value.trim(), expected);
+    /**
+     * 根据字段别名智能提取行数据
+     */
+    function pickField(row, candidates) {
+      const keys = Object.keys(row);
+      // 1. 精确匹配（忽略大小写和空格）
+      for (const cand of candidates) {
+        const target = cand.toLowerCase();
+        const foundKey = keys.find(k => k.trim().toLowerCase() === target);
+        if (foundKey !== undefined && row[foundKey] !== '' && row[foundKey] != null) {
+          return String(row[foundKey]).trim();
+        }
+      }
+      // 2. 包含匹配
+      for (const cand of candidates) {
+        const target = cand.toLowerCase();
+        const foundKey = keys.find(k => k.trim().toLowerCase().includes(target));
+        if (foundKey !== undefined && row[foundKey] !== '' && row[foundKey] != null) {
+          return String(row[foundKey]).trim();
+        }
+      }
+      return '';
     }
-  });
 
-  if (!currentVerbCounted) {
-    currentVerbCounted = true;
-    sessionAnswered++;
-    if (right === total) sessionCorrect++;
-  }
+    /**
+     * 使用 SheetJS 解析 ArrayBuffer，兼容多 Sheet（合并或识别 Sheet 名）
+     */
+    function parseWorkbook(arrayBuffer) {
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const items = [];
 
-  const nextBtn = document.getElementById("nextBtn");
-  const res = document.getElementById("resultSummary");
+      workbook.SheetNames.forEach(sheetName => {
+        const sheet = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        if (!rows || rows.length === 0) return;
 
-  if (right === total) {
-    isCurrentPassed = true;
-    nextBtn.disabled = false;
-    res.className = "result-banner ok";
-    res.textContent = deckIdx === deck.length - 1 ? "🎉 全对！点击“完成”结算" : `🎉 全对 (${right}/${total})，点击“下一题”`;
-  } else {
-    isCurrentPassed = false;
-    nextBtn.disabled = true;
-    res.className = "result-banner bad";
-    res.textContent = `答对 ${right}/${total}，可修改后重检，或点「看答案」查看`;
-  }
-  updateMistakeBadges();
-}
+        rows.forEach(row => {
+          const zh = pickField(row, ['中文', 'zh', 'cn', '释义', '意思', '翻译', 'meaning', 'chinese']);
+          const fr = pickField(row, ['法语', 'fr', '表达', '单词', '法文', 'french', 'word', 'expression']);
+          if (!zh && !fr) return;
 
-function revealAnswers() {
-  if (!currentVerbCounted) {
-    currentVerbCounted = true;
-    sessionAnswered++;
-  }
-  const inputs = document.querySelectorAll("#questionBody input[type='text']");
-  inputs.forEach(inp => {
-    const tId = inp.dataset.tense;
-    const pIdx = parseInt(inp.dataset.person, 10);
-    const expected = currentConj[tId][pIdx];
-    inp.value = expected;
-    inp.classList.remove("bad");
-    inp.classList.add("ok");
-    const hint = document.getElementById(`hint-${tId}-${pIdx}`);
-    if (hint) {
-      hint.className = "hint-text" + (mode === "single" ? " center" : "");
-      hint.style.color = "#059669";
-      hint.textContent = `参考答案：${expected}`;
-    }
-  });
-  isCurrentPassed = true;
-  document.getElementById("nextBtn").disabled = false;
-  const res = document.getElementById("resultSummary");
-  res.className = "result-banner warn";
-  res.textContent = "已显示参考答案，点击“下一题”继续";
-}
+          const rawType = pickField(row, ['类型', 'type', '分类', 'category']) || sheetName;
+          const topic = pickField(row, ['主题', 'topic', '例句', 'example', '标签', 'tag', '场景']);
 
-function updateMistakeBadges() {
-  const cnt = getMistakeCount();
-  document.getElementById("statMistakes").textContent = cnt;
-  const mc = document.getElementById("modalMistakeCount");
-  if (mc) mc.textContent = cnt;
-}
-
-// ================= Modals =================
-function backdropClose(e, id) {
-  if (e.target.id === id) document.getElementById(id).classList.add("hidden");
-}
-function openSettingsModal() { document.getElementById("settingsModal").classList.remove("hidden"); }
-function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
-
-function openMistakeModal() {
-  updateMistakeBadges();
-  renderMistakeList();
-  document.getElementById("mistakeModal").classList.remove("hidden");
-}
-function closeMistakeModal() { document.getElementById("mistakeModal").classList.add("hidden"); }
-
-function removeMistake(inf) {
-  delete mistakeRecords[inf];
-  saveMistakeRecords();
-  updateMistakeBadges();
-  renderMistakeList();
-}
-
-function clearAllMistakes() {
-  mistakeRecords = {};
-  saveMistakeRecords();
-  updateMistakeBadges();
-  renderMistakeList();
-  showToast("已清空错题本");
-}
-
-function startMistakeReview() {
-  if (!getMistakeCount()) { showToast("错题本为空"); return; }
-  closeMistakeModal();
-  document.getElementById("themeFilter").value = "ALL";
-  document.getElementById("sourceFilter").value = "ALL";
-  document.getElementById("groupFilter").value = "mistakes";
-  applyFilters();
-}
-
-function renderMistakeList() {
-  const box = document.getElementById("mistakeListBody");
-  const keys = Object.keys(mistakeRecords).sort((a, b) => mistakeRecords[b].count - mistakeRecords[a].count);
-  if (!keys.length) {
-    box.innerHTML = `<div style="text-align:center;padding:30px 10px;color:#94a3b8;font-size:14px;">目前没有错题记录 🌟</div>`;
-    return;
-  }
-  box.innerHTML = keys.map(inf => {
-    const item = mistakeRecords[inf];
-    const recent = item.history.slice(0, 8);
-    return `
-      <details class="mistake-item">
-        <summary class="mistake-summary">
-          <div>
-            <strong style="color:#4f46e5;font-size:15px;">${item.inf}</strong>
-            <span style="font-size:12px;color:#64748b;margin-left:6px;">${item.back || ""}</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span style="font-size:11px;font-weight:700;color:#e11d48;background:#fff1f2;padding:2px 7px;border-radius:999px;">错${item.count}</span>
-            <button type="button" class="mini-btn" onclick="event.preventDefault(); removeMistake('${item.inf.replace(/'/g, "\\'")}')">移除</button>
-          </div>
-        </summary>
-        <div class="mistake-hist">
-          ${recent.map(h => `
-            <div class="hist-row">
-              <strong>${h.tenseName}</strong>
-              <span style="color:#64748b;">${h.pronoun}</span>
-              <span class="strike">${h.userVal}</span>
-              <span>→</span>
-              <span class="right-ans">${h.expected}</span>
-              <span class="err-tag">${h.errType}</span>
-            </div>
-          `).join("")}
-        </div>
-      </details>
-    `;
-  }).join("");
-}
-
-// ================= Dynamic Excel / CSV Import =================
-function extractInf(front) {
-  let s = String(front || "").trim().replace(/’/g, "'").replace(/\([^)]*\)/g, "");
-  const candidate = s.split("/")[0].trim();
-  const tokens = candidate.split(/\s+/);
-  if (!tokens.length || !tokens[0]) return null;
-  let inf = tokens[0].toLowerCase() === "se" && tokens.length >= 2
-    ? "se " + tokens[1].toLowerCase().replace(/[,.;:]+$/, "")
-    : tokens[0].toLowerCase().replace(/[,.;:]+$/, "");
-  const base = inf.replace(/^se\s+/, "").replace(/^s'/, "");
-  return /(er|ir|re|oir)$/.test(base) ? inf : null;
-}
-
-function loadSheetJS() {
-  return new Promise((resolve, reject) => {
-    if (window.XLSX) return resolve(window.XLSX);
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
-    script.onload = () => resolve(window.XLSX);
-    script.onerror = () => reject(new Error("需要联网加载解析组件"));
-    document.head.appendChild(script);
-  });
-}
-
-function handleFileUpload(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  loadSheetJS().then(XLSX => {
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const data = new Uint8Array(e.target.result);
-        const wb = XLSX.read(data, { type: "array" });
-        const sheetName = wb.SheetNames.includes("词汇库") ? "词汇库" : wb.SheetNames[0];
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
-        const parsed = [], seen = new Set();
-        rows.forEach(r => {
-          const keys = Object.keys(r);
-          const findCol = needle => {
-            const k = keys.find(k => k.toLowerCase().includes(needle));
-            return k ? r[k] : "";
-          };
-          const pos = String(findCol("pos")).trim().toLowerCase();
-          const front = String(findCol("front")).trim();
-          if (!/^v(\.|\/|\s|$)/.test(pos) && !pos.includes("/ v.")) return;
-          const inf = extractInf(front);
-          if (!inf || seen.has(inf)) return;
-          seen.add(inf);
-          parsed.push({
-            inf,
-            back: String(findCol("back")).trim(),
-            theme: String(findCol("theme")).trim() || "未分类",
-            source: String(findCol("source")).trim(),
-            pos,
-            lang: String(findCol("lang")).trim() || "fr-FR"
+          items.push({
+            type: normalizeType(rawType),
+            zh: zh || '（无中文释义）',
+            fr: fr || '（无法语内容）',
+            topic: topic || ''
           });
         });
-        if (!parsed.length) { showToast("未识别到法语动词词条"); return; }
-        allVerbs = parsed;
-        mistakeRecords = {};
-        saveMistakeRecords();
-        populateFilters();
-        applyFilters();
-        updateMistakeBadges();
-        closeSettingsModal();
-        showToast(`✅ 导入成功：${parsed.length} 个动词`);
-      } catch (err) {
-        showToast("解析失败：" + err.message);
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  }).catch(err => showToast(err.message));
-}
+      });
 
-// Start
-initHeaderDateAndVisits();
-initTenseChips();
-populateFilters();
-applyFilters();
-updateMistakeBadges();
-</script>
+      return items;
+    }
+
+    /**
+     * 自动尝试 fetch 默认 Excel 文件
+     */
+    async function loadDefaultExcel() {
+      try {
+        const response = await fetch(DEFAULT_EXCEL_PATH, { cache: 'no-cache' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const buffer = await response.arrayBuffer();
+        const parsed = parseWorkbook(buffer);
+        if (parsed.length === 0) {
+          throw new Error('Excel 文件中没有识别到有效词条');
+        }
+        state.allItems = parsed;
+        els.sourceBadge.textContent = `vocab.xlsx (${parsed.length})`;
+        els.noticeBar.classList.add('hidden');
+        showToast(`已自动加载 ${parsed.length} 条词库`);
+      } catch (err) {
+        console.warn('默认词库加载失败，回退至内置示例数据:', err);
+        state.allItems = [...SAMPLE_DATA];
+        els.sourceBadge.textContent = `示例 (${SAMPLE_DATA.length})`;
+        els.noticeBar.classList.remove('hidden');
+      }
+      startNewRound();
+    }
+
+    /**
+     * 手动上传 Excel / CSV 文件解析
+     */
+    function handleFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = parseWorkbook(e.target.result);
+          if (parsed.length === 0) {
+            showToast('未识别到有效列（需要中文/法语等）');
+            return;
+          }
+          state.allItems = parsed;
+          els.sourceBadge.textContent = `${file.name.replace(/\.(xlsx|xls|csv)$/i, '')} (${parsed.length})`;
+          els.noticeBar.classList.add('hidden');
+          showToast(`成功导入 ${parsed.length} 条词条`);
+          startNewRound();
+        } catch (err) {
+          console.error('解析上传文件失败:', err);
+          showToast('文件解析失败，请检查是否为有效 Excel');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    /**
+     * ============================================================
+     * 轮次控制与渲染
+     * ============================================================
+     */
+    function getFilteredItems() {
+      if (state.currentFilter === 'word') {
+        return state.allItems.filter(item => item.type === '单词');
+      }
+      if (state.currentFilter === 'expr') {
+        return state.allItems.filter(item => item.type === '万能表达');
+      }
+      return state.allItems;
+    }
+
+    function startNewRound(customDeck = null) {
+      const source = customDeck ? [...customDeck] : getFilteredItems();
+
+      if (source.length === 0) {
+        state.deck = [];
+        state.currentIndex = 0;
+        state.knownItems = [];
+        state.forgotItems = [];
+        showToast('当前分类暂无词条');
+        renderEmptyDeck();
+        return;
+      }
+
+      state.deck = shuffle(source).slice(0, MAX_CARDS_PER_ROUND);
+      state.currentIndex = 0;
+      state.knownItems = [];
+      state.forgotItems = [];
+      state.isFlipped = false;
+      state.isAnimating = false;
+
+      els.summaryView.classList.add('hidden');
+      els.studyView.classList.remove('hidden');
+      els.progressSection.classList.remove('hidden');
+
+      resetCardTransform(false);
+      renderCurrentCard();
+      updateProgress();
+    }
+
+    function renderEmptyDeck() {
+      els.summaryView.classList.add('hidden');
+      els.studyView.classList.remove('hidden');
+      els.frontTypeBadge.textContent = '提示';
+      els.backTypeBadge.textContent = '提示';
+      els.frontTopic.textContent = '';
+      els.backTopic.textContent = '';
+      els.frontZh.textContent = '当前分类下没有词条';
+      els.backFr.textContent = '请切换分类或上传词库';
+      els.backZh.textContent = '';
+      els.progressText.textContent = '0 / 0';
+      els.progressBar.style.width = '0%';
+    }
+
+    function updateTypeBadgeStyle(el, type) {
+      el.textContent = type;
+      if (type === '万能表达') {
+        el.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-violet-600';
+      } else {
+        el.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-600';
+      }
+    }
+
+    function renderCurrentCard() {
+      const item = state.deck[state.currentIndex];
+      if (!item) {
+        showSummary();
+        return;
+      }
+
+      state.isFlipped = false;
+      els.cardInner.classList.remove('is-flipped');
+
+      updateTypeBadgeStyle(els.frontTypeBadge, item.type);
+      updateTypeBadgeStyle(els.backTypeBadge, item.type);
+      els.frontTopic.textContent = item.topic || '';
+      els.backTopic.textContent = item.topic || '';
+
+      els.frontZh.textContent = item.zh;
+      els.backFr.textContent = item.fr;
+      els.backZh.textContent = item.zh;
+
+      // 控制背景堆叠卡显隐
+      const hasNext = state.currentIndex + 1 < state.deck.length;
+      els.nextCardPreview.style.opacity = hasNext ? '1' : '0';
+    }
+
+    function updateProgress() {
+      const total = state.deck.length;
+      const currentDisplay = total === 0 ? 0 : Math.min(state.currentIndex + 1, total);
+      els.progressText.textContent = `${currentDisplay} / ${total}`;
+      const percent = total === 0 ? 0 : (state.currentIndex / total) * 100;
+      els.progressBar.style.width = `${percent}%`;
+      els.statForgotInline.textContent = state.forgotItems.length;
+      els.statKnownInline.textContent = state.knownItems.length;
+    }
+
+    function toggleFlip() {
+      if (state.isAnimating || state.deck.length === 0) return;
+      state.isFlipped = !state.isFlipped;
+      els.cardInner.classList.toggle('is-flipped', state.isFlipped);
+    }
+
+    function commitSwipe(direction) {
+      if (state.isAnimating || state.currentIndex >= state.deck.length) return;
+      state.isAnimating = true;
+
+      const isKnown = direction === 'right';
+      const item = state.deck[state.currentIndex];
+
+      // 显示对应印章并让卡片飞出
+      els.stampKnown.style.opacity = isKnown ? '1' : '0';
+      els.stampForgot.style.opacity = isKnown ? '0' : '1';
+
+      const exitX = isKnown ? window.innerWidth * 1.15 : -window.innerWidth * 1.15;
+      const rotate = isKnown ? 18 : -18;
+      els.activeCard.style.transition = 'transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.28s ease';
+      els.activeCard.style.transform = `translate3d(${exitX}px, 24px, 0) rotate(${rotate}deg)`;
+      els.activeCard.style.opacity = '0';
+
+      if (isKnown) {
+        state.knownItems.push(item);
+      } else {
+        state.forgotItems.push(item);
+      }
+
+      setTimeout(() => {
+        state.currentIndex += 1;
+        updateProgress();
+        resetCardTransform(false);
+
+        if (state.currentIndex >= state.deck.length) {
+          showSummary();
+        } else {
+          renderCurrentCard();
+        }
+        state.isAnimating = false;
+      }, 260);
+    }
+
+    function resetCardTransform(animated = true) {
+      els.activeCard.style.transition = animated
+        ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease'
+        : 'none';
+      els.activeCard.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
+      els.activeCard.style.opacity = '1';
+      els.stampForgot.style.opacity = '0';
+      els.stampKnown.style.opacity = '0';
+    }
+
+    function showSummary() {
+      els.studyView.classList.add('hidden');
+      els.progressSection.classList.add('hidden');
+      els.summaryView.classList.remove('hidden');
+
+      const knownCount = state.knownItems.length;
+      const forgotCount = state.forgotItems.length;
+
+      els.summaryKnownCount.textContent = knownCount;
+      els.summaryForgotCount.textContent = forgotCount;
+      els.forgotListBadge.textContent = forgotCount;
+
+      if (forgotCount === 0) {
+        els.summaryTitle.textContent = '全记住啦，太棒了！';
+        els.btnRetryForgot.disabled = true;
+        els.forgotListContainer.innerHTML = `
+          <div class="py-10 text-center text-sm text-slate-400">
+            本轮没有标记“不记得”的词条 🎉
+          </div>
+        `;
+      } else {
+        els.summaryTitle.textContent = '本轮完成，复习一下错词吧';
+        els.btnRetryForgot.disabled = false;
+        els.forgotListContainer.innerHTML = state.forgotItems
+          .map(
+            item => `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-800 text-sm break-words">${escapeHtml(item.fr)}</span>
+                <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  item.type === '万能表达'
+                    ? 'bg-violet-50 text-violet-600'
+                    : 'bg-sky-50 text-sky-600'
+                }">${escapeHtml(item.type)}</span>
+              </div>
+              <div class="text-xs text-slate-500 leading-relaxed break-words">${escapeHtml(item.zh)}</div>
+            </div>
+          `
+          )
+          .join('');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * ============================================================
+     * 手势拖拽系统（同时支持 Touch 与 Mouse）
+     * ============================================================
+     */
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let currentDeltaX = 0;
+    let isDragging = false;
+    let hasMoved = false;
+
+    function onDragStart(clientX, clientY) {
+      if (state.isAnimating || state.deck.length === 0) return;
+      isDragging = true;
+      hasMoved = false;
+      dragStartX = clientX;
+      dragStartY = clientY;
+      currentDeltaX = 0;
+      els.activeCard.style.transition = 'none';
+    }
+
+    function onDragMove(clientX, clientY) {
+      if (!isDragging) return;
+      const dx = clientX - dragStartX;
+      const dy = clientY - dragStartY;
+
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        hasMoved = true;
+      }
+
+      // 当水平位移明显时才驱动卡片
+      currentDeltaX = dx;
+      const rotate = dx * 0.045;
+      els.activeCard.style.transform = `translate3d(${dx}px, ${dy * 0.15}px, 0) rotate(${rotate}deg)`;
+
+      const progress = Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1);
+      if (dx > 12) {
+        els.stampKnown.style.opacity = String(progress);
+        els.stampForgot.style.opacity = '0';
+      } else if (dx < -12) {
+        els.stampForgot.style.opacity = String(progress);
+        els.stampKnown.style.opacity = '0';
+      } else {
+        els.stampForgot.style.opacity = '0';
+        els.stampKnown.style.opacity = '0';
+      }
+    }
+
+    function onDragEnd() {
+      if (!isDragging) return;
+      isDragging = false;
+
+      if (!hasMoved) {
+        // 视为轻点：翻转卡片
+        toggleFlip();
+        resetCardTransform(true);
+        return;
+      }
+
+      if (currentDeltaX >= SWIPE_THRESHOLD) {
+        commitSwipe('right');
+      } else if (currentDeltaX <= -SWIPE_THRESHOLD) {
+        commitSwipe('left');
+      } else {
+        resetCardTransform(true);
+      }
+    }
+
+    // 绑定 Touch 事件
+    els.activeCard.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      onDragStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    els.activeCard.addEventListener('touchmove', e => {
+      if (!isDragging || e.touches.length !== 1) return;
+      onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    els.activeCard.addEventListener('touchend', () => {
+      onDragEnd();
+    });
+
+    els.activeCard.addEventListener('touchcancel', () => {
+      if (isDragging) {
+        isDragging = false;
+        resetCardTransform(true);
+      }
+    });
+
+    // 绑定 Mouse 事件（方便电脑预览调试）
+    els.activeCard.addEventListener('mousedown', e => {
+      onDragStart(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      onDragMove(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isDragging) return;
+      onDragEnd();
+    });
+
+    /**
+     * ============================================================
+     * 其他 UI 事件绑定
+     * ============================================================
+     */
+    els.excelUpload.addEventListener('change', handleFileUpload);
+
+    els.noticeClose.addEventListener('click', () => {
+      els.noticeBar.classList.add('hidden');
+    });
+
+    els.filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        if (filter === state.currentFilter && els.studyView.classList.contains('hidden') === false) return;
+
+        state.currentFilter = filter;
+        els.filterBtns.forEach(b => {
+          if (b === btn) {
+            b.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+            b.classList.remove('text-slate-500');
+          } else {
+            b.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+            b.classList.add('text-slate-500');
+          }
+        });
+        startNewRound();
+      });
+    });
+
+    els.btnForgot.addEventListener('click', () => commitSwipe('left'));
+    els.btnKnown.addEventListener('click', () => commitSwipe('right'));
+    els.btnFlip.addEventListener('click', () => toggleFlip());
+
+    els.btnRetryForgot.addEventListener('click', () => {
+      if (state.forgotItems.length > 0) {
+        startNewRound(state.forgotItems);
+      }
+    });
+
+    els.btnNewRound.addEventListener('click', () => {
+      startNewRound();
+    });
+
+    // 启动：自动尝试读取 ./vocab.xlsx
+    window.addEventListener('DOMContentLoaded', loadDefaultExcel);
+  </script>
 </body>
 </html>
